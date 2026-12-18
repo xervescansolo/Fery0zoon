@@ -52,6 +52,64 @@ def emoji_for(key: str, fallback: str = "•") -> str:
     return load_emojis().get(key) or load_emojis().get(f"fery_{key}") or fallback
 
 
+# Universal emoji -> custom Fery0zoon emoji asset key.
+CUSTOM_EMOJI_MAP = {
+    "🎁": "gift", "👑": "crown", "❌": "circle_xmark", "✅": "circle_check",
+    "⏰": "clock", "🔐": "lock", "🔒": "lock", "🎉": "giveaway",
+    "😀": "face_smile_wink", "⭐": "star", "🌟": "star", "💰": "money_bill_wave",
+    "🪙": "coin", "🎮": "games", "🎵": "music", "🎧": "lastfm", "🔑": "key",
+    "⚠️": "triangle_exclamation", "🛡️": "shield", "💎": "gem", "🔥": "fire",
+    "❤️": "heart", "💖": "heart", "🏆": "medal", "🎲": "dice", "🖼️": "image",
+    "📸": "camera", "🔎": "search", "🔍": "search", "⚙️": "gear", "👤": "user",
+    "👥": "user", "💬": "comments", "📢": "announce", "📌": "location_dot",
+    "📋": "clipboard", "✉️": "envelope", "📨": "envelope", "🚀": "rocket",
+    "🐱": "cat", "🐾": "paw", "🦊": "paw", "🤖": "ai", "💸": "hand_holding_dollar",
+    "🏦": "building", "👛": "wallet", "💳": "credit_card", "🛒": "cart_shopping",
+    "🏷️": "tag", "🔗": "link", "⬇️": "download", "⬆️": "upload", "ℹ️": "circle_info",
+    "❓": "circle_question", "🔔": "bell", "🎨": "palette", "✨": "wand",
+    "🪄": "wand", "📺": "tv", "🎬": "film", "📱": "mobile_screen", "🌐": "earth_americas",
+    "✈️": "plane", "🚗": "car", "⚡": "bolt", "💡": "lightbulb", "📚": "book_open",
+    "🎓": "graduation_cap", "🧪": "flask", "🦠": "bug", "🐛": "bug", "☠️": "skull",
+    "💀": "skull", "👻": "ghost", "🐉": "dragon", "🐸": "frog", "🐶": "dog",
+    "📣": "announce", "📈": "chart_area", "📉": "chart_bar", "📊": "chart_bar",
+    "🔁": "conversion",
+    "💱": "conversion",
+    "🚫": "ban",
+    "📄": "file_lines",
+    "🔋": "battery_full",
+    "🟢": "circle_check", "🔴": "circle_xmark", "😏": "face_smile_wink",
+    "😢": "face_sad_tear", "⛔": "ban", "🏓": "games",
+    "📅": "calendar", "🧩": "puzzle_piece", "🙂": "face_smile_wink",
+    "🥰": "face_grin_hearts", "🤗": "heart", "💋": "heart",
+    "👉": "hand_point_right", "🤭": "face_grin_hearts",
+    "💘": "heart", "🗂️": "folder_open",
+    "🛑": "ban", "⏳": "hourglass_half", "🥇": "medal", "🥈": "medal", "🥉": "medal",
+    "🎊": "giveaway", "🧑": "user", "👀": "eye", "🙈": "eye_slash",
+    "🎤": "microphone",
+    "🎸": "guitar",
+    "♟️": "chess", "🃏": "dice", "🪙": "coin", "💵": "money_bill_wave",
+    "💴": "money_bill_wave", "💶": "money_bill_wave", "💷": "money_bill_wave",
+    "🔮": "gem",
+    "🚀": "rocket", "🛸": "rocket", "🌍": "earth_americas", "🌎": "earth_americas",
+    "🌏": "earth_americas", "🗺️": "map", "🧭": "compass", "⏱️": "stopwatch",
+    "⌛": "hourglass_half", "🛍️": "bag_shopping",
+}
+
+
+def customise_emojis(text: str) -> str:
+    """Swap universal emojis for uploaded custom ones where mapped."""
+    if not text:
+        return text
+    mapping = load_emojis()
+    if not mapping:
+        return text
+    for uni, key in CUSTOM_EMOJI_MAP.items():
+        markup = mapping.get(key) or mapping.get(f"fery_{key}")
+        if markup and uni in text:
+            text = text.replace(uni + "\ufe0f", markup).replace(uni, markup)
+    return text
+
+
 def category_emoji(category: str) -> str:
     for name, key, fallback in CATEGORY_META:
         if name == category:
@@ -72,8 +130,8 @@ def user_color(bot, user_id: int) -> discord.Color:
 def make_embed(bot, user_id: int, title: str = "", description: str = "",
                color: discord.Color | int | None = None) -> discord.Embed:
     embed = discord.Embed(
-        title=title[:256] or None,
-        description=description[:4096] or None,
+        title=customise_emojis(title)[:256] or None,
+        description=customise_emojis(description)[:4096] or None,
         color=color if color is not None else user_color(bot, user_id),
     )
     try:
@@ -109,7 +167,7 @@ async def reply(ctx: commands.Context, content: str | None = None, *,
                 delete_after: float | None = None):
     kwargs: dict[str, Any] = {}
     if content:
-        kwargs["content"] = content[:2000]
+        kwargs["content"] = customise_emojis(content)[:2000]
     if embed is not None:
         kwargs["embed"] = embed
     if embeds:

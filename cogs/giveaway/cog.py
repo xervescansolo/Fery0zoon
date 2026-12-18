@@ -56,8 +56,14 @@ class GiveawayView(discord.ui.View):
         super().__init__(timeout=None)
         self.cog = cog
         self.giveaway_id = giveaway_id
+        markup = utils.emoji_for("giveaway", "🎉")
+        try:
+            btn_emoji = discord.PartialEmoji.from_str(markup)
+        except Exception:
+            btn_emoji = "🎉"
         button = discord.ui.Button(
-            label="Giveaway Ended" if ended else "Join Giveaway 🎉",
+            label="Giveaway Ended" if ended else "Join Giveaway",
+            emoji=None if ended else btn_emoji,
             style=discord.ButtonStyle.secondary if ended else discord.ButtonStyle.success,
             custom_id=f"fery_giveaway_join:{giveaway_id}",
             disabled=ended)
