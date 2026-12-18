@@ -563,7 +563,7 @@ class UtilityCog(commands.Cog):
             return await utils.error(ctx, "Give a duration like `10m`, `1h30m`, `2d` or plain seconds.")
         if seconds > 7 * 86400:
             return await utils.error(ctx, "Timers are capped at 7 days.")
-        message = (message or "Reminder!").strip()[:500]
+        message = _no_mass_mentions((message or "Reminder!").strip()[:500])
         channel, author = ctx.channel, ctx.author
         when = int(time.time() + seconds)
 
@@ -577,7 +577,7 @@ class UtilityCog(commands.Cog):
                 except (discord.HTTPException, discord.Forbidden):
                     pass
                 try:
-                    await channel.send(text)
+                    await channel.send(text, allowed_mentions=discord.AllowedMentions(users=[author]))
                 except (discord.HTTPException, discord.Forbidden):
                     pass
             except asyncio.CancelledError:
