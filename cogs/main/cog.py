@@ -196,7 +196,11 @@ class MainCog(commands.Cog):
                 await ctx.message.delete()
             except Exception:
                 pass
-        await utils.reply(ctx, safe[:2000])
+        try:
+            await ctx.send(safe[:2000], allowed_mentions=discord.AllowedMentions.none())
+        except Exception as exc:
+            print(f"[say] {type(exc).__name__}: {exc}")
+            await utils.reply(ctx, safe[:2000])
 
     # ---------- /main ----------
     @hybrid_group(name="main", description="Main commands")
