@@ -189,7 +189,7 @@ class MainCog(commands.Cog):
             await utils.error(ctx, "Give me some text to say.")
             return
         # Neutralise mass/role/user mentions so the bot never pings anyone.
-        safe = re.sub(r"@(everyone|here)", r"@\u200b\1", text)
+        safe = text.replace("@everyone", "@\u200beveryone").replace("@here", "@\u200bhere")
         safe = safe.replace("<@", "<@\u200b")
         if ctx.interaction is None and ctx.message is not None:
             try:
