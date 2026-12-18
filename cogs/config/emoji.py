@@ -477,11 +477,14 @@ class EmojiCog(commands.Cog):
                                     "`/emoji app-upload` first.")
         entries = [f"{markup} `{key}`" for key, markup in sorted(mapping.items())]
         embeds = []
-        for start in range(0, len(entries), 40):
-            chunk = entries[start:start + 40]
+        for start in range(0, len(entries), 25):
+            chunk = entries[start:start + 25]
             title = f"😀 Emoji mapping ({len(mapping)} entries)" if start == 0 else "😀 Emoji mapping (continued)"
             embeds.append(make_embed(self.bot, ctx.author.id, title, "\n".join(chunk)))
-        await reply(ctx, embeds=embeds[:10])
+        # Discord caps total embed size at 6000 chars per message: send in batches.
+        await reply(ctx, embeds=embeds[:2])
+        for start in range(2, len(embeds), 2):
+            await ctx.send(embeds=embeds[start:start + 2])
 
 
 async def setup(bot):
