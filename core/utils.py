@@ -1,0 +1,359 @@
+"""Shared helpers used by every category cog."""
+from __future__ import annotations
+
+import ast
+import io
+import json
+import math
+import operator
+import re
+from typing import Any
+from urllib.parse import quote_plus
+
+import discord
+from discord.ext import commands
+
+from config import BASE_DIR, settings
+from core.http import HttpError, fetch_bytes, guard_public_url
+
+DEFAULT_COLOR = 0x5865F2
+
+CATEGORY_META: list[tuple[str, str, str]] = [
+    # (category, emoji asset key, unicode fallback)
+    ("Main", "main", "👑"), ("Embed", "embed", "🤖"), ("Giveaway", "giveaway", "🎁"),
+    ("Utility", "utility", "⚙️"), ("Fun", "fun", "🪄"), ("Conversion", "conversion", "🔁"),
+    ("Discord", "discord", "💬"), ("Telegram", "telegram", "✈️"), ("Search", "search", "🔎"),
+    ("Web", "web", "🌐"), ("Media", "media", "⭐"), ("Image", "image", "🖼️"),
+    ("Games", "games", "🎮"), ("Twitch", "twitch", "🟣"), ("LastFM", "lastfm", "🎧"),
+    ("Spotify", "spotify", "🎵"), ("Social", "social", "👥"), ("AI", "ai", "🤖"),
+    ("Seller", "seller", "🏷️"), ("Wallet", "wallet", "👛"), ("Crypto", "crypto", "🪙"),
+    ("Economy", "economy", "💰"), ("Config", "config", "📜"),
+]
+CATEGORIES = [c for c, _, _ in CATEGORY_META]
+
+
+_emoji_cache: tuple[float, dict] = (0.0, {})
+
+
+def load_emojis() -> dict[str, str]:
+    global _emoji_cache
+    try:
+        path = BASE_DIR / "emojis.json"
+        mtime = path.stat().st_mtime
+        if mtime != _emoji_cache[0]:
+            data = json.loads(path.read_text(encoding="utf-8"))
+            _emoji_cache = (mtime, data if isinstance(data, dict) else {})
+        return _emoji_cache[1]
+    except Exception:
+        return {}
+
+
+def emoji_for(key: str, fallback: str = "•") -> str:
+    return load_emojis().get(key) or load_emojis().get(f"fery_{key}") or fallback
+
+
+def category_emoji(category: str) -> str:
+    for name, key, fallback in CATEGORY_META:
+        if name == category:
+            return emoji_for(key, fallback)
+    return "•"
+
+
+def user_color(bot, user_id: int) -> discord.Color:
+    try:
+        raw = (bot.db.user(user_id).get("color") or "").strip().lstrip("#")
+        if re.fullmatch(r"[0-9a-fA-F]{6}", raw):
+            return discord.Color(int(raw, 16))
+    except Exception:
+        pass
+    return discord.Color(DEFAULT_COLOR)
+
+
+def make_embed(bot, user_id: int, title: str = "", description: str = "",
+               color: discord.Color | int | None = None) -> discord.Embed:
+    embed = discord.Embed(
+        title=title[:256] or None,
+        description=description[:4096] or None,
+        color=color if color is not None else user_color(bot, user_id),
+    )
+    try:
+        u = bot.db.user(user_id)
+        if u.get("footer_enabled", 1):
+            footer = (u.get("footer_text") or "").strip() if bot.db.is_premium(user_id) else ""
+            embed.set_footer(text=footer or settings.footer)
+    except Exception:
+        embed.set_footer(text=settings.footer)
+    return embed
+
+
+def is_secret(bot, user_id: int) -> bool:
+    try:
+        return bool(bot.db.user(user_id).get("secretmode"))
+    except Exception:
+        return False
+
+
+async def defer(ctx: commands.Context, ephemeral: bool | None = None) -> None:
+    if ctx.interaction and not ctx.interaction.response.is_done():
+        eph = is_secret(ctx.bot, ctx.author.id) if ephemeral is None else ephemeral
+        try:
+            await ctx.defer(ephemeral=eph)
+        except Exception:
+            pass
+
+
+async def reply(ctx: commands.Context, content: str | None = None, *,
+                embed: discord.Embed | None = None, embeds: list | None = None,
+                file: discord.File | None = None, files: list | None = None,
+                view: discord.ui.View | None = None, ephemeral: bool | None = None,
+                delete_after: float | None = None):
+    kwargs: dict[str, Any] = {}
+    if content:
+        kwargs["content"] = content[:2000]
+    if embed is not None:
+        kwargs["embed"] = embed
+    if embeds:
+        kwargs["embeds"] = embeds[:10]
+    if file is not None:
+        kwargs["file"] = file
+    if files:
+        kwargs["files"] = files[:10]
+    if view is not None:
+        kwargs["view"] = view
+    if delete_after:
+        kwargs["delete_after"] = delete_after
+    if ctx.interaction:
+        eph = is_secret(ctx.bot, ctx.author.id) if ephemeral is None else ephemeral
+        kwargs["ephemeral"] = bool(eph)
+        # delete_after is not supported on interaction responses
+        kwargs.pop("delete_after", None)
+    return await ctx.send(**kwargs)
+
+
+async def error(ctx: commands.Context, message: str):
+    return await reply(ctx, embed=make_embed(ctx.bot, ctx.author.id, "❌ Error", message,
+                                             color=discord.Color.red()))
+
+
+async def ok(ctx: commands.Context, title: str, description: str = ""):
+    return await reply(ctx, embed=make_embed(ctx.bot, ctx.author.id, title, description,
+                                             color=discord.Color.green()))
+
+
+def is_owner(bot, user_id: int) -> bool:
+    return user_id in settings.owner_ids or user_id in settings.dev_ids
+
+
+async def require_owner(ctx: commands.Context) -> bool:
+    if is_owner(ctx.bot, ctx.author.id):
+        return True
+    await error(ctx, "This command is owner/dev only.")
+    return False
+
+
+async def require_guild(ctx: commands.Context) -> bool:
+    if ctx.guild is not None:
+        return True
+    await error(ctx, "This command needs a server where the bot is added. "
+                     "In DMs / user-install, server data is not available.")
+    return False
+
+
+async def require_premium(ctx: commands.Context) -> bool:
+    if ctx.bot.db.is_premium(ctx.author.id) or is_owner(ctx.bot, ctx.author.id):
+        return True
+    await error(ctx, f"This is a {settings.bot_name} Premium feature. See `/premium perks`.")
+    return False
+
+
+def missing_key(ctx: commands.Context, env_name: str) -> str:
+    return (f"This command needs an API key. Set `{env_name}` in the bot's `.env` file "
+            f"and restart the bot.")
+
+
+def fmt_num(value: float | int) -> str:
+    try:
+        v = float(value)
+    except Exception:
+        return str(value)
+    if abs(v) >= 1000:
+        return f"{v:,.2f}".rstrip("0").rstrip(".")
+    return f"{v:.6f}".rstrip("0").rstrip(".") or "0"
+
+
+def fmt_coins(value: int) -> str:
+    return f"{int(value):,} coins"
+
+
+def parse_duration(text: str) -> int:
+    """'10m', '1h30m', '2d', '90s' or plain seconds -> seconds (0 if invalid)."""
+    text = (text or "").strip().lower()
+    if text.isdigit():
+        return int(text)
+    total = 0
+    for amount, unit in re.findall(r"(\d+)\s*([smhdw])", text):
+        total += int(amount) * {"s": 1, "m": 60, "h": 3600, "d": 86400, "w": 604800}[unit]
+    return total
+
+
+def human_duration(seconds: float) -> str:
+    seconds = int(max(0, seconds))
+    if seconds < 60:
+        return f"{seconds}s"
+    if seconds < 3600:
+        return f"{seconds // 60}m {seconds % 60}s"
+    if seconds < 86400:
+        return f"{seconds // 3600}h {(seconds % 3600) // 60}m"
+    return f"{seconds // 86400}d {(seconds % 86400) // 3600}h"
+
+
+_OPS = {ast.Add: operator.add, ast.Sub: operator.sub, ast.Mult: operator.mul,
+        ast.Div: operator.truediv, ast.FloorDiv: operator.floordiv, ast.Mod: operator.mod,
+        ast.Pow: operator.pow, ast.USub: operator.neg, ast.UAdd: operator.pos}
+_FUNCS = {"sqrt": math.sqrt, "abs": abs, "round": round, "sin": math.sin, "cos": math.cos,
+          "tan": math.tan, "log": math.log, "log10": math.log10, "floor": math.floor,
+          "ceil": math.ceil, "pi": math.pi, "e": math.e}
+
+
+def safe_math(expression: str) -> float:
+    if len(expression) > 200:
+        raise ValueError("Expression too long.")
+    tree = ast.parse(expression.replace("^", "**"), mode="eval")
+
+    def ev(node):
+        if isinstance(node, ast.Expression):
+            return ev(node.body)
+        if isinstance(node, ast.Constant) and isinstance(node.value, (int, float)):
+            return node.value
+        if isinstance(node, ast.BinOp) and type(node.op) in _OPS:
+            left, right = ev(node.left), ev(node.right)
+            if isinstance(node.op, ast.Pow) and abs(right) > 100:
+                raise ValueError("Exponent too large.")
+            return _OPS[type(node.op)](left, right)
+        if isinstance(node, ast.UnaryOp) and type(node.op) in _OPS:
+            return _OPS[type(node.op)](ev(node.operand))
+        if isinstance(node, ast.Name) and node.id in _FUNCS and not callable(_FUNCS[node.id]):
+            return _FUNCS[node.id]
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                and callable(_FUNCS.get(node.func.id)):
+            return _FUNCS[node.func.id](*[ev(a) for a in node.args])
+        raise ValueError("Unsupported expression.")
+
+    result = ev(tree)
+    if isinstance(result, float) and (math.isnan(result) or math.isinf(result)):
+        raise ValueError("Result is not a finite number.")
+    return result
+
+
+# ---- address / id validation (public addresses only) ----
+def valid_eth_address(a: str) -> bool:
+    return bool(re.fullmatch(r"0x[0-9a-fA-F]{40}", (a or "").strip()))
+
+
+def valid_btc_address(a: str) -> bool:
+    a = (a or "").strip()
+    return bool(re.fullmatch(r"(bc1[a-z0-9]{25,60}|[13][a-km-zA-HJ-NP-Z1-9]{25,34})", a))
+
+
+def valid_ltc_address(a: str) -> bool:
+    a = (a or "").strip()
+    return bool(re.fullmatch(r"(ltc1[a-z0-9]{25,60}|[LM3][a-km-zA-HJ-NP-Z1-9]{26,33})", a))
+
+
+def valid_sol_address(a: str) -> bool:
+    return bool(re.fullmatch(r"[1-9A-HJ-NP-Za-km-z]{32,44}", (a or "").strip()))
+
+
+def valid_upi(a: str) -> bool:
+    return bool(re.fullmatch(r"[\w.\-]{2,}@[a-zA-Z]{2,}", (a or "").strip()))
+
+
+def looks_like_private_key(text: str) -> bool:
+    t = (text or "").strip()
+    if re.fullmatch(r"(0x)?[0-9a-fA-F]{64}", t):
+        return True
+    words = t.split()
+    return len(words) in (12, 15, 18, 21, 24) and all(w.isalpha() and w.islower() for w in words)
+
+
+def qr_file(text: str, filename: str = "qr.png") -> discord.File:
+    import qrcode
+
+    img = qrcode.make(text)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return discord.File(buf, filename=filename)
+
+
+def search_url(engine: str, query: str) -> str:
+    q = quote_plus(query)
+    return {
+        "google": f"https://www.google.com/search?q={q}",
+        "youtube": f"https://www.youtube.com/results?search_query={q}",
+        "github": f"https://github.com/search?q={q}",
+        "wikipedia": f"https://en.wikipedia.org/w/index.php?search={q}",
+        "spotify": f"https://open.spotify.com/search/{q}",
+        "duckduckgo": f"https://duckduckgo.com/?q={q}",
+        "pinterest": f"https://www.pinterest.com/search/pins/?q={q}",
+        "twitch": f"https://www.twitch.tv/search?term={q}",
+        "lastfm": f"https://www.last.fm/search?q={q}",
+    }.get(engine, f"https://duckduckgo.com/?q={q}")
+
+
+async def get_image_bytes(ctx: commands.Context, attachment: discord.Attachment | None = None,
+                          url: str = "", user: discord.User | None = None) -> bytes:
+    if attachment is not None:
+        if attachment.size > 8 * 1024 * 1024:
+            raise HttpError("Image is too large (max 8 MB).")
+        return await attachment.read()
+    if ctx.message and ctx.message.attachments:
+        att = ctx.message.attachments[0]
+        if att.size > 8 * 1024 * 1024:
+            raise HttpError("Image is too large (max 8 MB).")
+        return await att.read()
+    if url:
+        await guard_public_url(url)
+        return await fetch_bytes(url)
+    target = user or ctx.author
+    return await fetch_bytes(str(target.display_avatar.replace(size=512, format="png").url))
+
+
+def pil_to_file(img, filename: str = "image.png", fmt: str = "PNG", **save_kw) -> discord.File:
+    buf = io.BytesIO()
+    img.save(buf, format=fmt, **save_kw)
+    buf.seek(0)
+    return discord.File(buf, filename=filename)
+
+
+def truncate(text: str, limit: int = 1000) -> str:
+    text = str(text)
+    return text if len(text) <= limit else text[: limit - 3] + "..."
+
+
+def snowflake_time(snowflake: int) -> float:
+    return ((int(snowflake) >> 22) + 1420070400000) / 1000.0
+
+
+def registry(bot) -> dict[str, list[commands.Command]]:
+    """Category -> leaf commands, from loaded cogs (each cog sets .category)."""
+    out: dict[str, list[commands.Command]] = {c: [] for c in CATEGORIES}
+    seen: set[str] = set()
+    for cog in bot.cogs.values():
+        category = getattr(cog, "category", None)
+        if category not in out:
+            continue
+        for cmd in cog.walk_commands():
+            if isinstance(cmd, commands.Group):
+                continue
+            if cmd.qualified_name in seen:
+                continue
+            seen.add(cmd.qualified_name)
+            out[category].append(cmd)
+    for cmds in out.values():
+        cmds.sort(key=lambda c: c.qualified_name)
+    return out
+
+
+def total_commands(bot) -> int:
+    return sum(len(v) for v in registry(bot).values())
