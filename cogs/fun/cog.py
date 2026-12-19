@@ -99,7 +99,7 @@ class RespectView(discord.ui.View):
             self.bot, self.author_id, "🇫 Pay respects",
             f"**{len(self.pressers)}** "
             f"{'person has' if len(self.pressers) == 1 else 'people have'} paid respects.")
-        await interaction.response.edit_message(embed=embed, view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([embed], view=self))
 
 
 class FunCog(commands.Cog):

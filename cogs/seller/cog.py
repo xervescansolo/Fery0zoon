@@ -86,8 +86,9 @@ class UpiQrView(discord.ui.View):
                 "Always verify the payee name in your UPI app before paying.",
             )
             embed.set_image(url="attachment://upi-qr.png")
+            qr = utils.qr_file(upi_uri(upi_id), "upi-qr.png")
             await interaction.response.send_message(
-                embed=embed, file=utils.qr_file(upi_uri(upi_id), "upi-qr.png"),
+                view=utils.embed_to_layout([embed], files=[qr]), file=qr,
                 ephemeral=True,
             )
         return callback

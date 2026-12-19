@@ -14,7 +14,9 @@ def discover_extensions() -> list[str]:
             continue
         pkg = importlib.import_module(f"cogs.{category.name}")
         for module in pkgutil.iter_modules(pkg.__path__):
-            if not module.ispkg:
+            # Only real cog files; stray copies (giveaway-cog.py etc.)
+            # would load the same cog twice and crash startup.
+            if not module.ispkg and module.name in ("cog", "emoji"):
                 names.append(f"cogs.{category.name}.{module.name}")
     return sorted(names)
 

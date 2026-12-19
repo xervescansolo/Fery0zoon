@@ -166,6 +166,22 @@ class GiveawayCog(commands.Cog):
                         f"😢 Giveaway #{row['id']} for **{row['prize']}** ended with no entries.")
             except Exception:
                 pass
+        if channel is None:
+            # DM/group giveaway: no channel the bot can post in later,
+            # so DM the creator the result when it ends.
+            try:
+                creator = await self.bot.fetch_user(row["creator_id"])
+                if winners:
+                    mentions = ", ".join(f"<@{w}>" for w in winners)
+                    await creator.send(
+                        f"🎉 Giveaway #{row['id']} ended! Winner(s) of "
+                        f"**{row['prize']}**: {mentions}")
+                else:
+                    await creator.send(
+                        f"😢 Giveaway #{row['id']} for **{row['prize']}** "
+                        "ended with no entries.")
+            except Exception:
+                pass
         return winners
 
     async def _start(self, ctx, prize: str, duration: str, winners: int,
@@ -192,6 +208,17 @@ class GiveawayCog(commands.Cog):
         giveaway_id = cur.lastrowid
         row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (giveaway_id,))
         try:
+            if ctx.guild is None and ctx.interaction is not None:
+                # DM / group DM (user install): the bot is not a member of
+                # the chat, so channel.send is Forbidden. Post through the
+                # interaction response instead, which Discord allows.
+                message = await utils.reply(
+                    ctx, embed=giveaway_embed(self.bot, row),
+                    view=GiveawayView(self, giveaway_id), ephemeral=False)
+                self.bot.db.execute(
+                    "UPDATE giveaways SET message_id=?, channel_id=? WHERE id=?",
+                    (message.id, target.id, giveaway_id))
+                return
             message = await target.send(view=utils.embed_to_layout(
                 [giveaway_embed(self.bot, row)], view=GiveawayView(self, giveaway_id)))
         except discord.Forbidden:
@@ -210,8 +237,18 @@ class GiveawayCog(commands.Cog):
                        f"Ends <t:{int(ends_at)}:R> • {winners} winner(s)\n"
                        f"[Jump to giveaway]({message.jump_url})")
 
-    def _owned_row(self, ctx, giveaway_id: int) -> dict | None:
-        return self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (giveaway_id,))
+    def _owned_row(self, ctx, giveaway_id) -> dict | None:
+        # Accept the small giveaway ID (#3) or the Discord message ID of
+        # the giveaway panel, whichever the user copied.
+        try:
+            gid = int(str(giveaway_id).strip().lstrip("#"))
+        except (TypeError, ValueError):
+            return None
+        row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (gid,))
+        if row is None:
+            row = self.bot.db.one(
+                "SELECT * FROM giveaways WHERE message_id=?", (gid,))
+        return row
 
     async def _require_creator_or_owner(self, ctx, row: dict) -> bool:
         if row["creator_id"] == ctx.author.id or utils.is_owner(self.bot, ctx.author.id):
@@ -236,7 +273,7 @@ class GiveawayCog(commands.Cog):
         await self._start(ctx, prize, duration, winners, None)
 
     @giveaway_group.command(name="end", description="End a giveaway now and pick winners")
-    async def giveaway_end(self, ctx, giveaway_id: int):
+    async def giveaway_end(self, ctx, giveaway_id: str):
         row = self._owned_row(ctx, giveaway_id)
         if not row:
             await utils.error(ctx, f"No giveaway with ID `{giveaway_id}`. See `/giveaway list`.")
@@ -253,10 +290,10 @@ class GiveawayCog(commands.Cog):
                            + ", ".join(f"<@{w}>" for w in winners))
         else:
             await utils.ok(ctx, "😢 Giveaway ended",
-                           f"Giveaway #{giveaway_id} ended with no entries, so there is no winner.")
+                           f"Giveaway #{row['id']} ended with no entries, so there is no winner.")
 
     @giveaway_group.command(name="reroll", description="Pick new winner(s) for an ended giveaway")
-    async def giveaway_reroll(self, ctx, giveaway_id: int):
+    async def giveaway_reroll(self, ctx, giveaway_id: str):
         row = self._owned_row(ctx, giveaway_id)
         if not row:
             await utils.error(ctx, f"No giveaway with ID `{giveaway_id}`. See `/giveaway list`.")
@@ -273,15 +310,15 @@ class GiveawayCog(commands.Cog):
         count = max(1, min(int(row.get("winners") or 1), len(participants)))
         winners = random.sample(participants, count)
         self.bot.db.execute("UPDATE giveaways SET winner_ids=? WHERE id=?",
-                            (json.dumps(winners), giveaway_id))
-        row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (giveaway_id,))
+                            (json.dumps(winners), row["id"]))
+        row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (row["id"],))
         channel = self.bot.get_channel(row["channel_id"]) if row.get("channel_id") else None
         if channel is not None:
             try:
                 message = await channel.fetch_message(row["message_id"])
                 await message.edit(view=utils.embed_to_layout(
                     [giveaway_embed(self.bot, row, ended=True)],
-                    view=GiveawayView(self, giveaway_id, ended=True)))
+                    view=GiveawayView(self, row["id"], ended=True)))
             except Exception:
                 pass
             try:
@@ -314,7 +351,7 @@ class GiveawayCog(commands.Cog):
             "\n".join(lines)))
 
     @giveaway_group.command(name="win", description="Force a participant to win (creator/owner only)")
-    async def giveaway_win(self, ctx, giveaway_id: int, user: discord.User):
+    async def giveaway_win(self, ctx, giveaway_id: str, user: discord.User):
         row = self._owned_row(ctx, giveaway_id)
         if not row:
             await utils.error(ctx, f"No giveaway with ID `{giveaway_id}`. See `/giveaway list`.")
@@ -325,12 +362,12 @@ class GiveawayCog(commands.Cog):
             await utils.error(ctx, "That giveaway has already ended.")
             return
         if user.id not in _participants(row):
-            await utils.error(ctx, f"{user.mention} has not entered giveaway #{giveaway_id}, "
+            await utils.error(ctx, f"{user.mention} has not entered giveaway #{row['id']}, "
                                    "so they cannot be made the winner.")
             return
         await self._finish(row, forced_winner=user.id)
         await utils.ok(ctx, "🎉 Winner chosen",
-                       f"{user.mention} won **{row['prize']}** (giveaway #{giveaway_id}).")
+                       f"{user.mention} won **{row['prize']}** (giveaway #{row['id']}).")
 
 
 async def setup(bot):

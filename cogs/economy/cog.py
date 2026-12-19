@@ -135,7 +135,7 @@ class CustomizeView(discord.ui.View):
 
     async def _refresh(self, interaction: discord.Interaction) -> None:
         await interaction.response.edit_message(
-            embed=self.cog.customize_embed(self.owner_id), view=self)
+            view=utils.embed_to_layout([self.cog.customize_embed(self.owner_id)], view=self))
 
     @discord.ui.button(label="Toggle Secret Mode", style=discord.ButtonStyle.primary)
     async def toggle_secret(self, interaction: discord.Interaction, _button: discord.ui.Button):
@@ -366,9 +366,10 @@ class TowerView(discord.ui.View):
             self._finish_buttons()
             _record_game(self.cog.bot, self.owner_id, False, -self.bet)
             await interaction.response.edit_message(
-                embed=self.embed("🐉 The dragon got you!",
-                                 f"You lost **{fmt_coins(self.bet)}** on row "
-                                 f"{self.cleared + 1}.", reveal=True), view=self)
+                view=utils.embed_to_layout([self.embed(
+                    "🐉 The dragon got you!",
+                    f"You lost **{fmt_coins(self.bet)}** on row "
+                    f"{self.cleared + 1}.", reveal=True)], view=self))
             self.stop()
             return
         self.cleared += 1
@@ -377,8 +378,9 @@ class TowerView(discord.ui.View):
             return
         self.cashout_button.label = f"Cash Out {fmt_coins(self.payout)}"
         await interaction.response.edit_message(
-            embed=self.embed("🐉 Dragon Tower", "Safe! Pick a tile on the next row, "
-                             "or cash out."), view=self)
+            view=utils.embed_to_layout([self.embed(
+                "🐉 Dragon Tower", "Safe! Pick a tile on the next row, "
+                "or cash out.")], view=self))
 
     async def _settle(self, interaction: discord.Interaction | None, title: str) -> None:
         if self.done:
@@ -495,9 +497,9 @@ class WagerRpsView(discord.ui.View):
         self.accepted = True
         self._build_picks()
         await interaction.response.edit_message(
-            embed=self.embed("✂️ Wager RPS",
-                             "Both players: pick rock, paper or scissors!"),
-            view=self)
+            view=utils.embed_to_layout([self.embed(
+                "✂️ Wager RPS",
+                "Both players: pick rock, paper or scissors!")], view=self))
 
     async def _decline(self, interaction: discord.Interaction) -> None:
         if interaction.user.id != self.opponent.id:

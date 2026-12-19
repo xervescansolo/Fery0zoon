@@ -98,7 +98,7 @@ class BlackjackView(discord.ui.View):
             self._dealer_play()
             _disable(self)
             self.stop()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([self.embed()], view=self))
 
     @discord.ui.button(label="Hit", style=discord.ButtonStyle.primary, emoji="🃏")
     async def hit(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -128,9 +128,9 @@ class CookieView(discord.ui.View):
         _disable(self)
         self.stop()
         await interaction.response.edit_message(
-            embed=utils.make_embed(self.bot, self.author_id, "🍪 Cookie race",
-                                   f"🏆 {interaction.user.mention} grabbed the cookie first!"),
-            view=self)
+            view=utils.embed_to_layout([utils.make_embed(
+                self.bot, self.author_id, "🍪 Cookie race",
+                f"🏆 {interaction.user.mention} grabbed the cookie first!")], view=self))
 
     async def on_timeout(self):
         _disable(self)
@@ -174,7 +174,7 @@ class RpsView(discord.ui.View):
         button.disabled = True
         for item in (self.rock, self.paper, self.scissors):
             item.disabled = False
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([self.embed()], view=self))
 
     async def _pick(self, interaction: discord.Interaction, choice: str):
         allowed = {self.author.id} | ({self.opponent.id} if self.opponent else set())
@@ -197,9 +197,9 @@ class RpsView(discord.ui.View):
                 verdict = f"🏆 {b_name} wins!"
             _disable(self)
             self.stop()
-            await interaction.response.edit_message(embed=self.embed(
+            await interaction.response.edit_message(view=utils.embed_to_layout([self.embed(
                 f"{self.author.display_name}: {_RPS_EMOJI[a]} {a}\n"
-                f"{b_name}: {_RPS_EMOJI[b]} {b}\n\n{verdict}"), view=self)
+                f"{b_name}: {_RPS_EMOJI[b]} {b}\n\n{verdict}")], view=self))
         else:
             await interaction.response.send_message(
                 f"You picked {_RPS_EMOJI[choice]} {choice}. Waiting for the other player…",
@@ -280,7 +280,7 @@ class SnakeView(discord.ui.View):
                     self.stop()
             else:
                 self.snake.pop()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([self.embed()], view=self))
 
     @discord.ui.button(label="⬆️", style=discord.ButtonStyle.primary, row=0)
     async def up(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -392,7 +392,7 @@ class TicTacToeView(discord.ui.View):
         self._refresh()
         if self.over:
             self.stop()
-        await interaction.response.edit_message(embed=self.embed(), view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([self.embed()], view=self))
 
     async def on_timeout(self):
         _disable(self)
@@ -427,16 +427,16 @@ class GamesCog(commands.Cog):
         for n in (2, 1):
             await asyncio.sleep(1)
             try:
-                await msg.edit(embed=utils.make_embed(
-                    self.bot, ctx.author.id, "🍪 Cookie race", f"Get ready… **{n}**"), view=view)
+                await msg.edit(view=utils.embed_to_layout([utils.make_embed(
+                    self.bot, ctx.author.id, "🍪 Cookie race", f"Get ready… **{n}**")], view=view))
             except Exception:
                 return
         await asyncio.sleep(1)
         view.ready = True
         view.grab.disabled = False
         try:
-            await msg.edit(embed=utils.make_embed(
-                self.bot, ctx.author.id, "🍪 Cookie race", "**GO!** Click the cookie!"), view=view)
+            await msg.edit(view=utils.embed_to_layout([utils.make_embed(
+                self.bot, ctx.author.id, "🍪 Cookie race", "**GO!** Click the cookie!")], view=view))
         except Exception:
             pass
 
