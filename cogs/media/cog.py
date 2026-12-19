@@ -494,4 +494,8 @@ for _name, _desc in MAKESWEET.items():
 
 
 async def setup(bot):
-    await bot.add_cog(MediaCog(bot))
+    cog = MediaCog(bot)
+    for cmd in cog.walk_commands():
+        if cmd.cog is None:
+            cmd.cog = cog
+    await bot.add_cog(cog)

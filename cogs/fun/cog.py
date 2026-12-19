@@ -13,7 +13,7 @@ from PIL import Image, ImageDraw
 from core import image_utils, utils
 from core.factory import hybrid_group
 from config import settings
-from core.http import HttpError, fetch_json
+from core.http import fetch_json
 
 # action -> (nekos.best category, phrase with {a}=author {t}=target, solo phrase)
 ACTIONS: dict[str, tuple[str, str, str]] = {
@@ -139,7 +139,7 @@ async def _action_gif(action: str, category: str) -> str:
                 url = (((item.get("images") or {}).get("original") or {}).get("url") or "")
                 if url.startswith("https://"):
                     return url
-        except HttpError:
+        except Exception:
             pass
     for _ in range(2):
         try:
@@ -150,7 +150,7 @@ async def _action_gif(action: str, category: str) -> str:
                 url = str(results[0].get("url") or "")
                 if url.startswith("https://"):
                     return url
-        except HttpError:
+        except Exception:
             continue
     wp = _WAIFU_PICS.get(action)
     if wp:
@@ -160,7 +160,7 @@ async def _action_gif(action: str, category: str) -> str:
             url = str((data or {}).get("url") or "")
             if url.startswith("https://"):
                 return url
-        except HttpError:
+        except Exception:
             pass
     return ""
 
@@ -176,8 +176,11 @@ def _make_action(action: str):
             text = phrase.format(a=ctx.author.mention, t=user.mention)
         else:
             text = solo.format(a=ctx.author.mention)
-        image_url = await _action_gif(action, category)
-        if not image_url:
+        try:
+            image_url = await _action_gif(action, category)
+        except Exception:
+            image_url = ""
+        if not image_url or len(image_url) > 2000:
             return await utils.error(
                 ctx, "GIF load nahi hua is baar — ek minute me dobara try karo.")
         embed = utils.make_embed(ctx.bot, ctx.author.id, "", text)
@@ -430,4 +433,10 @@ for _name, _func, _desc in (
 
 
 async def setup(bot):
-    await bot.add_cog(FunCog(bot))
+    cog = FunCog(bot)
+    # Dynamic commands (setattr) miss cog injection; bind them manually
+    # or discord.py shifts ctx/user and every action command crashes.
+    for cmd in cog.walk_commands():
+        if cmd.cog is None:
+            cmd.cog = cog
+    await bot.add_cog(cog)
