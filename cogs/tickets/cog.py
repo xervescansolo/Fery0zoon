@@ -55,6 +55,107 @@ class TicketPanelView(discord.ui.View):
                 f"🎫 Your ticket is ready: {channel.mention}", ephemeral=True)
 
 
+class RenameTicketModal(discord.ui.Modal, title="Rename ticket"):
+    name = discord.ui.TextInput(label="New channel name", max_length=100,
+                                placeholder="e.g. payment-issue")
+
+    def __init__(self, cog):
+        super().__init__()
+        self.cog = cog
+
+    async def on_submit(self, interaction: discord.Interaction):
+        row, error = self.cog._interaction_ticket(interaction, staff_only=True)
+        if error:
+            await interaction.response.send_message(error, ephemeral=True)
+            return
+        new_name = str(self.name.value).strip().replace(" ", "-").lower()[:100]
+        try:
+            await interaction.channel.edit(name=new_name)
+        except discord.HTTPException as exc:
+            await interaction.response.send_message(f"Rename failed: {exc}", ephemeral=True)
+            return
+        await interaction.response.send_message(
+            f"🎫 Ticket renamed to **{interaction.channel.name}**.")
+
+
+class TicketControlsView(discord.ui.View):
+    """Quick-action buttons inside every ticket: close/claim/transcript/rename."""
+
+    def __init__(self, cog):
+        super().__init__(timeout=None)
+        self.cog = cog
+        specs = [
+            ("Close", discord.ButtonStyle.danger, "🔒", "fery_ticket_close", self._close),
+            ("Claim", discord.ButtonStyle.success, "🙋", "fery_ticket_claim", self._claim),
+            ("Transcript", discord.ButtonStyle.secondary, "📄", "fery_ticket_transcript", self._transcript),
+            ("Rename", discord.ButtonStyle.primary, "✏️", "fery_ticket_rename", self._rename),
+        ]
+        for label, style, emoji, custom_id, callback in specs:
+            button = discord.ui.Button(label=label, style=style, emoji=emoji,
+                                       custom_id=custom_id)
+            button.callback = callback
+            self.add_item(button)
+
+    async def _close(self, interaction: discord.Interaction):
+        row, error = self.cog._interaction_ticket(interaction)
+        if error:
+            await interaction.response.send_message(error, ephemeral=True)
+            return
+        if row["status"] == "closed":
+            await interaction.response.send_message(
+                "This ticket is already closed.", ephemeral=True)
+            return
+        self.cog.bot.db.execute(
+            "UPDATE tickets SET status='closed', closed_at=? WHERE id=?",
+            (time.time(), row["id"]))
+        owner = interaction.guild.get_member(int(row["user_id"]))
+        if owner is not None:
+            try:
+                await interaction.channel.set_permissions(owner, send_messages=False)
+            except Exception:
+                pass
+        await interaction.response.send_message(
+            f"🔒 Ticket #{row['id']} closed by {interaction.user.mention}.\n"
+            "Staff can `/ticket reopen`, `/ticket transcript` or `/ticket delete`.")
+        await pro.log_event(self.cog.bot, interaction.guild, "🎫 Ticket closed",
+                            f"Ticket #{row['id']} closed by {interaction.user.mention}",
+                            kind="mod")
+
+    async def _claim(self, interaction: discord.Interaction):
+        row, error = self.cog._interaction_ticket(interaction, staff_only=True)
+        if error:
+            await interaction.response.send_message(error, ephemeral=True)
+            return
+        if row["claimed_by"] and int(row["claimed_by"]) != interaction.user.id:
+            await interaction.response.send_message(
+                f"Already claimed by <@{row['claimed_by']}>.", ephemeral=True)
+            return
+        self.cog.bot.db.execute("UPDATE tickets SET claimed_by=? WHERE id=?",
+                                (interaction.user.id, row["id"]))
+        await interaction.response.send_message(
+            f"🙋 {interaction.user.mention} claimed ticket #{row['id']}.")
+
+    async def _transcript(self, interaction: discord.Interaction):
+        row, error = self.cog._interaction_ticket(interaction, staff_only=True)
+        if error:
+            await interaction.response.send_message(error, ephemeral=True)
+            return
+        await interaction.response.defer(ephemeral=True)
+        text = await self.cog._transcript_text(interaction.channel)
+        file = discord.File(io.BytesIO(text.encode("utf-8")),
+                            filename=f"ticket-{row['id']}-transcript.txt")
+        await interaction.followup.send(
+            f"📄 Transcript for ticket #{row['id']} attached.",
+            file=file, ephemeral=True)
+
+    async def _rename(self, interaction: discord.Interaction):
+        row, error = self.cog._interaction_ticket(interaction, staff_only=True)
+        if error:
+            await interaction.response.send_message(error, ephemeral=True)
+            return
+        await interaction.response.send_modal(RenameTicketModal(self.cog))
+
+
 class TicketsCog(commands.Cog):
     category = "Tickets"
 
@@ -63,6 +164,7 @@ class TicketsCog(commands.Cog):
 
     async def cog_load(self):
         self.bot.add_view(TicketPanelView(self))
+        self.bot.add_view(TicketControlsView(self))
 
     def config(self, guild_id: int) -> dict:
         return self.bot.db.get_config("ticket_config", guild_id, DEFAULTS)
@@ -80,6 +182,21 @@ class TicketsCog(commands.Cog):
             return True
         role_id = int(config.get("support_role") or 0)
         return bool(role_id and any(r.id == role_id for r in member.roles))
+
+
+    def _interaction_ticket(self, interaction, staff_only: bool = False):
+        """Resolve ticket + permission for a button/modal interaction."""
+        if interaction.guild is None:
+            return None, "Tickets only work inside a server."
+        row = self._ticket_row(interaction.channel.id)
+        if row is None:
+            return None, "This channel is not a ticket."
+        config = self.config(interaction.guild.id)
+        if staff_only and not self._is_staff(interaction.user, config):
+            return None, "Only support staff can do that."
+        if interaction.user.id != row["user_id"] and not self._is_staff(interaction.user, config):
+            return None, "Only the ticket owner or support staff can do that."
+        return row, None
 
     async def create_ticket(self, guild: discord.Guild, user: discord.Member,
                             subject: str):
@@ -120,15 +237,24 @@ class TicketsCog(commands.Cog):
             return None, f"Could not create the ticket channel: {exc}"
         self.bot.db.execute("UPDATE tickets SET channel_id=? WHERE id=?",
                             (channel.id, ticket_id))
+        created = int(time.time())
         embed = utils.make_embed(
             self.bot, user.id, f"🎫 Ticket #{ticket_id}",
-            f"Hello {user.mention}! Support will be with you soon.\n"
-            f"**Subject:** {utils.truncate(subject, 200)}\n"
-            "Use `/ticket close` when your issue is solved.")
+            "Support will be with you soon. Please describe your issue "
+            "in detail below.")
+        embed.add_field(name="Opened by", value=f"{user.mention} (`{user.id}`)", inline=True)
+        embed.add_field(name="Subject", value=utils.truncate(subject, 200), inline=True)
+        embed.add_field(name="Status", value="🟢 Open", inline=True)
+        embed.add_field(name="Claimed by", value="Not claimed yet", inline=True)
+        embed.add_field(name="Support", value=support.mention if support else "Support staff", inline=True)
+        embed.add_field(name="Created", value=f"<t:{created}:F> (<t:{created}:R>)", inline=True)
+        welcome = f"{user.mention} Welcome!" + (f" {support.mention}" if support else "")
         try:
             await channel.send(
-                content=(support.mention if support else user.mention),
-                view=utils.embed_to_layout([embed]))
+                view=utils.embed_to_layout([embed], content=welcome,
+                                           view=TicketControlsView(self)),
+                allowed_mentions=discord.AllowedMentions(
+                    users=True, roles=True, everyone=False))
         except Exception:
             pass
         await pro.log_event(self.bot, guild, "🎫 Ticket opened",
