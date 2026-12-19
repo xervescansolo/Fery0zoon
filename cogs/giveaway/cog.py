@@ -86,14 +86,14 @@ class GiveawayView(discord.ui.View):
             bot.db.execute("UPDATE giveaways SET participants=? WHERE id=?",
                            (json.dumps(participants), self.giveaway_id))
             row = bot.db.one("SELECT * FROM giveaways WHERE id=?", (self.giveaway_id,))
-            await interaction.response.edit_message(embed=giveaway_embed(bot, row), view=self)
+            await interaction.response.edit_message(view=utils.embed_to_layout([giveaway_embed(bot, row)], view=self))
             await interaction.followup.send("You left the giveaway.", ephemeral=True)
             return
         participants.append(interaction.user.id)
         bot.db.execute("UPDATE giveaways SET participants=? WHERE id=?",
                        (json.dumps(participants), self.giveaway_id))
         row = bot.db.one("SELECT * FROM giveaways WHERE id=?", (self.giveaway_id,))
-        await interaction.response.edit_message(embed=giveaway_embed(bot, row), view=self)
+        await interaction.response.edit_message(view=utils.embed_to_layout([giveaway_embed(bot, row)], view=self))
         await interaction.followup.send(
             f"🎉 You're in! Good luck for **{row['prize']}**.", ephemeral=True)
 
@@ -150,8 +150,9 @@ class GiveawayCog(commands.Cog):
         if channel is not None:
             try:
                 message = await channel.fetch_message(row["message_id"])
-                await message.edit(embed=giveaway_embed(self.bot, row, ended=True),
-                                   view=GiveawayView(self, row["id"], ended=True))
+                await message.edit(view=utils.embed_to_layout(
+                    [giveaway_embed(self.bot, row, ended=True)],
+                    view=GiveawayView(self, row["id"], ended=True)))
             except Exception:
                 pass
             try:
@@ -191,8 +192,8 @@ class GiveawayCog(commands.Cog):
         giveaway_id = cur.lastrowid
         row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (giveaway_id,))
         try:
-            message = await target.send(embed=giveaway_embed(self.bot, row),
-                                        view=GiveawayView(self, giveaway_id))
+            message = await target.send(view=utils.embed_to_layout(
+                [giveaway_embed(self.bot, row)], view=GiveawayView(self, giveaway_id)))
         except discord.Forbidden:
             self.bot.db.execute("DELETE FROM giveaways WHERE id=?", (giveaway_id,))
             await utils.error(ctx, "I don't have permission to post in that channel.")
@@ -278,8 +279,9 @@ class GiveawayCog(commands.Cog):
         if channel is not None:
             try:
                 message = await channel.fetch_message(row["message_id"])
-                await message.edit(embed=giveaway_embed(self.bot, row, ended=True),
-                                   view=GiveawayView(self, giveaway_id, ended=True))
+                await message.edit(view=utils.embed_to_layout(
+                    [giveaway_embed(self.bot, row, ended=True)],
+                    view=GiveawayView(self, giveaway_id, ended=True)))
             except Exception:
                 pass
             try:

@@ -76,7 +76,7 @@ class Config(commands.Cog):
         embed = make_embed(self.bot, ctx.author.id,
                            f"📣 {settings.bot_name} announcement", message[:4000])
         try:
-            sent = await channel.send(embed=embed)
+            sent = await channel.send(view=utils.embed_to_layout([embed]))
         except discord.HTTPException:
             return await error(ctx, "Discord refused the announcement post. "
                                     "Check my permissions in the announce channel.")

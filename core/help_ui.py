@@ -64,7 +64,7 @@ class HelpView(discord.ui.View):
     async def _on_select(self, interaction: discord.Interaction):
         category = interaction.data["values"][0]
         await interaction.response.edit_message(
-            embed=category_embed(self.bot, interaction.user.id, category), view=self)
+            view=utils.embed_to_layout([category_embed(self.bot, interaction.user.id, category)], view=self))
 
 
 async def send_help(ctx: commands.Context):

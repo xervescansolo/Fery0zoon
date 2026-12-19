@@ -219,10 +219,10 @@ class MinesView(discord.ui.View):
                     title: str, note: str = "", reveal_all: bool = False) -> None:
         self._paint(reveal_all)
         if interaction is not None and not interaction.response.is_done():
-            await interaction.response.edit_message(embed=self.embed(title, note), view=self)
+            await interaction.response.edit_message(view=utils.embed_to_layout([self.embed(title, note)], view=self))
         elif self.message is not None:
             try:
-                await self.message.edit(embed=self.embed(title, note), view=self)
+                await self.message.edit(view=utils.embed_to_layout([self.embed(title, note)], view=self))
             except discord.HTTPException:
                 pass
         if self.control_view is not None:
@@ -391,10 +391,10 @@ class TowerView(discord.ui.View):
         embed = self.embed(title, f"Cashed out **{fmt_coins(payout)}** "
                            f"({self.multiplier:.2f}x).", reveal=True)
         if interaction is not None and not interaction.response.is_done():
-            await interaction.response.edit_message(embed=embed, view=self)
+            await interaction.response.edit_message(view=utils.embed_to_layout([embed], view=self))
         elif self.message is not None:
             try:
-                await self.message.edit(embed=embed, view=self)
+                await self.message.edit(view=utils.embed_to_layout([embed], view=self))
             except discord.HTTPException:
                 pass
         self.stop()
@@ -467,10 +467,10 @@ class WagerRpsView(discord.ui.View):
             item.disabled = True
         embed = self.embed(title, note)
         if interaction is not None and not interaction.response.is_done():
-            await interaction.response.edit_message(embed=embed, view=self)
+            await interaction.response.edit_message(view=utils.embed_to_layout([embed], view=self))
         elif self.message is not None:
             try:
-                await self.message.edit(embed=embed, view=self)
+                await self.message.edit(view=utils.embed_to_layout([embed], view=self))
             except discord.HTTPException:
                 pass
         self.stop()
@@ -937,10 +937,10 @@ class Economy(commands.Cog):
             "VALUES(?,?,30,0,?,?)", (code, ctx.author.id, "gifts buy", time.time()))
         dm_sent = True
         try:
-            await ctx.author.send(embed=make_embed(
+            await ctx.author.send(view=utils.embed_to_layout([make_embed(
                 self.bot, ctx.author.id, "🎁 Your Premium gift code",
                 f"`{code}`\n\nRedeem with `/gifts redeem code:{code}` "
-                f"(30 days Premium). Keep it secret — anyone with the code can redeem it."))
+                f"(30 days Premium). Keep it secret — anyone with the code can redeem it.")]))
         except discord.HTTPException:
             dm_sent = False
         if dm_sent:

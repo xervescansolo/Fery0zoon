@@ -484,7 +484,7 @@ class EmojiCog(commands.Cog):
         # Discord caps total embed size at 6000 chars per message: send in batches.
         await reply(ctx, embeds=embeds[:2])
         for start in range(2, len(embeds), 2):
-            await ctx.send(embeds=embeds[start:start + 2])
+            await ctx.send(view=utils.embed_to_layout(embeds[start:start + 2]))
 
 
 async def setup(bot):

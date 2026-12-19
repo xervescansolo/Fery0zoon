@@ -58,7 +58,7 @@ class PollView(discord.ui.View):
                 await interaction.response.send_message("This poll has ended.", ephemeral=True)
                 return
             self.votes[interaction.user.id] = idx
-            await interaction.response.edit_message(embed=self.embed(), view=self)
+            await interaction.response.edit_message(view=utils.embed_to_layout([self.embed()], view=self))
         return callback
 
     def embed(self, final: bool = False) -> discord.Embed:
@@ -81,7 +81,7 @@ class PollView(discord.ui.View):
             item.disabled = True
         if self.message is not None:
             try:
-                await self.message.edit(embed=self.embed(final=True), view=self)
+                await self.message.edit(view=utils.embed_to_layout([self.embed(final=True)], view=self))
             except Exception:
                 pass
 
@@ -176,9 +176,9 @@ class MainCog(commands.Cog):
                                                             f"WebSocket latency: **{ws} ms**"))
         roundtrip = round((time.perf_counter() - start) * 1000)
         try:
-            await msg.edit(embed=utils.make_embed(
+            await msg.edit(view=utils.embed_to_layout([utils.make_embed(
                 self.bot, ctx.author.id, "🏓 Pong!",
-                f"WebSocket latency: **{ws} ms**\nRound-trip: **{roundtrip} ms**"))
+                f"WebSocket latency: **{ws} ms**\nRound-trip: **{roundtrip} ms**")]))
         except Exception:
             pass
 
@@ -250,10 +250,10 @@ class MainCog(commands.Cog):
             channel = self.bot.get_channel(settings.bug_channel_id)
             if channel is not None:
                 try:
-                    await channel.send(embed=utils.make_embed(
+                    await channel.send(view=utils.embed_to_layout([utils.make_embed(
                         self.bot, ctx.author.id, f"🐛 Bug report #{report_id}",
                         f"**From:** {ctx.author} (`{ctx.author.id}`)\n"
-                        f"**Where:** {ctx.guild.name if ctx.guild else 'DMs'}\n\n{report[:1500]}"))
+                        f"**Where:** {ctx.guild.name if ctx.guild else 'DMs'}\n\n{report[:1500]}")]))
                     sent = True
                 except Exception:
                     sent = False
@@ -444,11 +444,11 @@ class MainCog(commands.Cog):
             channel = self.bot.get_channel(settings.support_channel_id)
             if channel is not None:
                 try:
-                    await channel.send(embed=utils.make_embed(
+                    await channel.send(view=utils.embed_to_layout([utils.make_embed(
                         self.bot, ctx.author.id, f"🎫 Support ticket #{ticket_id}",
                         f"**From:** {ctx.author} (`{ctx.author.id}`)\n"
                         f"**Where:** {ctx.guild.name if ctx.guild else 'DMs'}\n\n"
-                        f"{utils.truncate(issue or '(no description)', 1500)}"))
+                        f"{utils.truncate(issue or '(no description)', 1500)}")]))
                     posted = True
                 except Exception:
                     posted = False

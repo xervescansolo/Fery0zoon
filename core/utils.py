@@ -93,6 +93,22 @@ CUSTOM_EMOJI_MAP = {
     "🚀": "rocket", "🛸": "rocket", "🌍": "earth_americas", "🌎": "earth_americas",
     "🌏": "earth_americas", "🗺️": "map", "🧭": "compass", "⏱️": "stopwatch",
     "⌛": "hourglass_half", "🛍️": "bag_shopping",
+    # Second full-code scan: every other universal emoji used in embeds.
+    # Game-board squares, card suits and weather-condition icons are left
+    # alone on purpose: swapping them would break the board / hide meaning.
+    "📜": "rules", "🧾": "file_lines", "🏠": "building", "🎫": "tag",
+    "📂": "folder_open", "🔢": "list", "🔄": "conversion", "📖": "book_open",
+    "📦": "cube", "📍": "location_dot", "🗑️": "trash", "🧮": "calculator",
+    "📰": "newspaper", "🎞️": "film", "🔊": "volume_high", "⬅️": "arrow_left",
+    "➡️": "arrow_right", "➕": "plus", "🌙": "star", "🟣": "twitch",
+    "🐙": "discord", "🪪": "certificate", "🎱": "dice", "💥": "bolt",
+    "💿": "music", "🍎": "heart", "🍬": "gift", "🍰": "gift",
+    "🤝": "heart", "💍": "gem", "💕": "heart", "😬": "face_surprise",
+    "😐": "face_smile_wink", "😭": "face_sad_tear", "😎": "face_smile_wink",
+    "🕶️": "eye", "👋": "hand_point_right", "🖐️": "hand_point_right",
+    "✋": "hand_point_right", "🕐": "clock", "🕘": "clock", "👁️": "eye",
+    "🍴": "star", "🌈": "palette", "⚔️": "shield", "🟠": "triangle_exclamation",
+    "✓": "circle_check", "✗": "circle_xmark",
 }
 
 
@@ -108,6 +124,42 @@ def customise_emojis(text: str) -> str:
         if markup and uni in text:
             text = text.replace(uni + "\ufe0f", markup).replace(uni, markup)
     return text
+
+
+def customise_embed(embed):
+    """Swap universal emojis in EVERY part of an embed, fields included.
+
+    make_embed() only covers title/description at creation time; fields,
+    footer and author are usually added afterwards, so reply() runs this
+    right before sending. Safe to call twice (already-swapped markup has
+    no universal emoji left to replace).
+    """
+    if embed is None:
+        return embed
+    try:
+        if getattr(embed, "title", None):
+            embed.title = customise_emojis(embed.title)
+        if getattr(embed, "description", None):
+            embed.description = customise_emojis(embed.description)
+        for i, field in enumerate(list(getattr(embed, "fields", []) or [])):
+            embed.set_field_at(
+                i,
+                name=customise_emojis(field.name or ""),
+                value=customise_emojis(field.value or ""),
+                inline=field.inline,
+            )
+        footer = getattr(embed, "footer", None)
+        if footer is not None and getattr(footer, "text", None):
+            embed.set_footer(text=customise_emojis(footer.text),
+                             icon_url=getattr(footer, "icon_url", None) or None)
+        author = getattr(embed, "author", None)
+        if author is not None and getattr(author, "name", None):
+            embed.set_author(name=customise_emojis(author.name),
+                             url=getattr(author, "url", None) or None,
+                             icon_url=getattr(author, "icon_url", None) or None)
+    except Exception:
+        pass
+    return embed
 
 
 def category_emoji(category: str) -> str:
@@ -127,9 +179,71 @@ def user_color(bot, user_id: int) -> discord.Color:
     return discord.Color(DEFAULT_COLOR)
 
 
+class FeryEmbed(discord.Embed):
+    """Embed that swaps universal emojis for custom ones as parts are added.
+
+    reply() already runs customise_embed() before sending, but button
+    panels, polls and giveaways edit/send their embeds directly, bypassing
+    reply() -- their fields kept universal emojis. Customising inside
+    add_field/set_footer/set_author covers every send path, because every
+    embed in the bot is created through make_embed().
+    """
+
+    def add_field(self, *, name, value, inline=True):
+        return super().add_field(name=customise_emojis(str(name)),
+                                 value=customise_emojis(str(value)),
+                                 inline=inline)
+
+    def insert_field_at(self, index, *, name, value, inline=True):
+        return super().insert_field_at(index, name=customise_emojis(str(name)),
+                                       value=customise_emojis(str(value)),
+                                       inline=inline)
+
+    def set_field_at(self, index, *, name, value, inline=True):
+        return super().set_field_at(index, name=customise_emojis(str(name)),
+                                    value=customise_emojis(str(value)),
+                                    inline=inline)
+
+    def set_footer(self, *, text=None, icon_url=None):
+        return super().set_footer(
+            text=customise_emojis(text) if text else text, icon_url=icon_url)
+
+    def set_author(self, *, name, url=None, icon_url=None):
+        return super().set_author(name=customise_emojis(str(name)), url=url,
+                                  icon_url=icon_url)
+
+
+def customise_view(view):
+    """Swap mapped universal button emojis for custom ones, in place.
+
+    Buttons whose emoji has no custom equivalent (rock, scissors, cookie,
+    the F flag) keep their universal emoji on purpose -- it carries the
+    meaning of the button.
+    """
+    if view is None:
+        return view
+    try:
+        mapping = load_emojis()
+        for item in getattr(view, "children", []) or []:
+            emoji = getattr(item, "emoji", None)
+            if emoji is None:
+                continue
+            key = CUSTOM_EMOJI_MAP.get(str(emoji)) or CUSTOM_EMOJI_MAP.get(
+                str(emoji).rstrip("\ufe0f"))
+            markup = mapping.get(key) or mapping.get(f"fery_{key}") if key else None
+            if markup:
+                try:
+                    item.emoji = discord.PartialEmoji.from_str(markup)
+                except Exception:
+                    pass
+    except Exception:
+        pass
+    return view
+
+
 def make_embed(bot, user_id: int, title: str = "", description: str = "",
                color: discord.Color | int | None = None) -> discord.Embed:
-    embed = discord.Embed(
+    embed = FeryEmbed(
         title=customise_emojis(title)[:256] or None,
         description=customise_emojis(description)[:4096] or None,
         color=color if color is not None else user_color(bot, user_id),
@@ -160,24 +274,98 @@ async def defer(ctx: commands.Context, ephemeral: bool | None = None) -> None:
             pass
 
 
+def embed_to_layout(embeds, content=None, view=None, files=None):
+    """Render embeds SyntheX-style: Components V2 container, no embed box.
+
+    Title becomes a ## heading, description/fields plain markdown inside
+    a container with the embed colour as accent, footer as small text,
+    images as a media gallery, and any buttons/selects from `view` move
+    into action rows inside the container.
+    """
+    ui = discord.ui
+    layout = ui.LayoutView(timeout=getattr(view, "timeout", None) if view else None)
+    all_files = list(files or [])
+    for embed in embeds:
+        customise_embed(embed)
+        items = []
+        if content:
+            items.append(ui.TextDisplay(customise_emojis(content)[:2000]))
+            content = None
+        if embed.author and embed.author.name:
+            items.append(ui.TextDisplay(f"-# {embed.author.name}"))
+        if embed.title:
+            items.append(ui.TextDisplay(f"## {embed.title}"))
+        if embed.description:
+            items.append(ui.TextDisplay(embed.description[:3500]))
+        for field in embed.fields:
+            items.append(ui.TextDisplay(f"**{field.name}**\n{field.value}"[:1500]))
+        gallery = []
+        if embed.image and embed.image.url:
+            gallery.append(discord.MediaGalleryItem(embed.image.url))
+        if embed.thumbnail and embed.thumbnail.url:
+            gallery.append(discord.MediaGalleryItem(embed.thumbnail.url))
+        for f in all_files:
+            gallery.append(discord.MediaGalleryItem(f"attachment://{f.filename}"))
+        all_files = []
+        if gallery:
+            items.append(ui.MediaGallery(*gallery[:10]))
+        if embed.footer and embed.footer.text:
+            items.append(ui.Separator())
+            items.append(ui.TextDisplay(f"-# {embed.footer.text}"))
+        if not items:
+            items.append(ui.TextDisplay("-# Fery0zoon™"))
+        layout.add_item(ui.Container(*items, accent_color=embed.color))
+    if content:
+        layout.add_item(ui.Container(ui.TextDisplay(customise_emojis(content)[:2000])))
+    if view is not None:
+        customise_view(view)
+        # Move interactive children into the layout, preserving callbacks.
+        rows, row = [], []
+        for item in list(getattr(view, "children", []) or []):
+            if isinstance(item, ui.Select) or len(row) >= 5:
+                if row:
+                    rows.append(row); row = []
+                rows.append([item])
+            else:
+                row.append(item)
+        if row:
+            rows.append(row)
+        for r in rows:
+            layout.add_item(ui.ActionRow(*r))
+        # Keep the original view's timeout behaviour for persistent views.
+        layout.timeout = getattr(view, "timeout", None)
+    return layout
+
+
 async def reply(ctx: commands.Context, content: str | None = None, *,
                 embed: discord.Embed | None = None, embeds: list | None = None,
                 file: discord.File | None = None, files: list | None = None,
                 view: discord.ui.View | None = None, ephemeral: bool | None = None,
                 delete_after: float | None = None):
     kwargs: dict[str, Any] = {}
-    if content:
-        kwargs["content"] = customise_emojis(content)[:2000]
-    if embed is not None:
-        kwargs["embed"] = embed
-    if embeds:
-        kwargs["embeds"] = embeds[:10]
-    if file is not None:
-        kwargs["file"] = file
-    if files:
-        kwargs["files"] = files[:10]
-    if view is not None:
-        kwargs["view"] = view
+    all_embeds = ([embed] if embed is not None else []) + list(embeds or [])
+    all_files = ([file] if file is not None else []) + list(files or [])
+    if all_embeds:
+        try:
+            kwargs["view"] = embed_to_layout(all_embeds[:10], content, view, all_files)
+            if all_files:
+                kwargs["files"] = all_files[:10]
+        except Exception:
+            kwargs = {}
+            if content:
+                kwargs["content"] = customise_emojis(content)[:2000]
+            kwargs["embeds"] = [customise_embed(e) for e in all_embeds[:10]]
+            if all_files:
+                kwargs["files"] = all_files[:10]
+            if view is not None:
+                kwargs["view"] = customise_view(view)
+    else:
+        if content:
+            kwargs["content"] = customise_emojis(content)[:2000]
+        if all_files:
+            kwargs["files"] = all_files[:10]
+        if view is not None:
+            kwargs["view"] = customise_view(view)
     if delete_after:
         kwargs["delete_after"] = delete_after
     if ctx.interaction:
