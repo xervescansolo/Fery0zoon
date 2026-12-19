@@ -37,14 +37,14 @@ def paint(text: str, color: str = "white", bold: bool = False) -> str:
 
 def banner(bot_name: str, version: str) -> None:
     line = "═" * 52
-    print(paint(line, "purple", bold=True))
+    print(paint(line, "purple", bold=True), flush=True)
     print(paint(f"  👑 {bot_name}  ", "gold", bold=True)
-          + paint(f"· {version} · professional edition", "teal"))
-    print(paint(line, "purple", bold=True))
+          + paint(f"· {version} · professional edition", "teal"), flush=True)
+    print(paint(line, "purple", bold=True), flush=True)
 
 
 def step(icon: str, message: str, color: str = "cyan") -> None:
-    print(f"{paint(icon, color, bold=True)} {message}")
+    print(f"{paint(icon, color, bold=True)} {message}", flush=True)
 
 
 def ok(message: str) -> None:
@@ -65,7 +65,7 @@ def cog_line(name: str, index: int, total: int) -> None:
     bar = "█" * filled + "░" * (bar_len - filled)
     print(f"{paint('⚙', 'magenta', bold=True)} Loading cog "
           f"{paint(name, 'white', bold=True)} "
-          f"{paint(bar, 'purple')} {index}/{total}")
+          f"{paint(bar, 'purple')} {index}/{total}", flush=True)
 
 
 class ColorFormatter(logging.Formatter):
