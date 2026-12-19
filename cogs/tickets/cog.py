@@ -69,6 +69,10 @@ class RenameTicketModal(discord.ui.Modal, title="Rename ticket"):
             await interaction.response.send_message(error, ephemeral=True)
             return
         new_name = str(self.name.value).strip().replace(" ", "-").lower()[:100]
+        if not new_name.strip("-"):
+            await interaction.response.send_message(
+                "Give the ticket a real name first.", ephemeral=True)
+            return
         try:
             await interaction.channel.edit(name=new_name)
         except discord.HTTPException as exc:
@@ -84,13 +88,25 @@ class TicketControlsView(discord.ui.View):
     def __init__(self, cog):
         super().__init__(timeout=None)
         self.cog = cog
+        # Custom Fery0zoon emojis by asset key (universal only as fallback
+        # before the first emoji sync): Claim/Rename have no entry in the
+        # universal->custom map, so they must ask for the custom directly.
         specs = [
-            ("Close", discord.ButtonStyle.danger, "🔒", "fery_ticket_close", self._close),
-            ("Claim", discord.ButtonStyle.success, "🙋", "fery_ticket_claim", self._claim),
-            ("Transcript", discord.ButtonStyle.secondary, "📄", "fery_ticket_transcript", self._transcript),
-            ("Rename", discord.ButtonStyle.primary, "✏️", "fery_ticket_rename", self._rename),
+            ("Close", discord.ButtonStyle.danger, "lock", "🔒",
+             "fery_ticket_close", self._close),
+            ("Claim", discord.ButtonStyle.success, "hand", "🙋",
+             "fery_ticket_claim", self._claim),
+            ("Transcript", discord.ButtonStyle.secondary, "file_lines", "📄",
+             "fery_ticket_transcript", self._transcript),
+            ("Rename", discord.ButtonStyle.primary, "pen_to_square", "✏️",
+             "fery_ticket_rename", self._rename),
         ]
-        for label, style, emoji, custom_id, callback in specs:
+        for label, style, key, fallback, custom_id, callback in specs:
+            markup = utils.emoji_for(key, fallback)
+            try:
+                emoji = discord.PartialEmoji.from_str(markup)
+            except Exception:
+                emoji = fallback
             button = discord.ui.Button(label=label, style=style, emoji=emoji,
                                        custom_id=custom_id)
             button.callback = callback
@@ -246,17 +262,32 @@ class TicketsCog(commands.Cog):
         embed.add_field(name="Subject", value=utils.truncate(subject, 200), inline=True)
         embed.add_field(name="Status", value="🟢 Open", inline=True)
         embed.add_field(name="Claimed by", value="Not claimed yet", inline=True)
-        embed.add_field(name="Support", value=support.mention if support else "Support staff", inline=True)
+        embed.add_field(
+            name="Support",
+            value=support.mention if support else
+            "Not set yet — run `/ticket setsupportrole` so staff get pinged",
+            inline=True)
         embed.add_field(name="Created", value=f"<t:{created}:F> (<t:{created}:R>)", inline=True)
         welcome = f"{user.mention} Welcome!" + (f" {support.mention}" if support else "")
+        mentions = discord.AllowedMentions(
+            users=True, roles=True, everyone=False)
         try:
             await channel.send(
                 view=utils.embed_to_layout([embed], content=welcome,
                                            view=TicketControlsView(self)),
-                allowed_mentions=discord.AllowedMentions(
-                    users=True, roles=True, everyone=False))
+                allowed_mentions=mentions)
         except Exception:
-            pass
+            # Never leave an empty ticket: plain welcome (pings for sure)
+            # + details + the same quick buttons.
+            try:
+                await channel.send(
+                    f"{welcome}\n🎫 **Ticket #{ticket_id}** — {subject[:200]}\n"
+                    "Support will be with you soon. Please describe your "
+                    "issue in detail below.",
+                    view=TicketControlsView(self),
+                    allowed_mentions=mentions)
+            except Exception:
+                pass
         await pro.log_event(self.bot, guild, "🎫 Ticket opened",
                             f"Ticket #{ticket_id} by {user.mention} in {channel.mention}",
                             kind="mod")
