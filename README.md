@@ -1,7 +1,7 @@
 # Fery0zoon™
 
 A Discord app focused on productivity and professional server management:
-**522 commands** in 31 categories (85 top-level slash commands/groups).
+**523 commands** in 31 categories (85 top-level slash commands/groups).
 Slash commands work in DMs, group DMs and servers (User Install + Guild
 Install). Prefix commands (`+`) work in servers where the bot is added,
 and in DM with the bot.

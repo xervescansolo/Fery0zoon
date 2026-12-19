@@ -1,6 +1,6 @@
 # Fery0zoon™ Commands
 
-Total Commands: `522`
+Total Commands: `523`
 
 Slash commands work with User Install (DMs, group DMs, external servers) and Guild Install. Prefix commands (`+`) work where the bot is added.
 

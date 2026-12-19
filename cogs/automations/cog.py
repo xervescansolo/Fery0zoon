@@ -20,6 +20,12 @@ WELCOME_DEFAULTS = {
 }
 
 
+def _no_mass_mentions(text: str) -> str:
+    return (text.replace("@everyone", "@\u200beveryone")
+                .replace("@here", "@\u200bhere")
+                .replace("<@&", "<@\u200b&"))
+
+
 def render_template(template: str, member: discord.Member) -> str:
     guild = member.guild
     return (template
@@ -150,14 +156,22 @@ class AutomationsCog(commands.Cog):
                     config.get("welcome_message") or WELCOME_DEFAULTS["welcome_message"],
                     member)
                 try:
+                    # Only the new member may be pinged ({user}); a template
+                    # containing @everyone/@here/a role must never mass-ping
+                    # on every join.
+                    mentions = discord.AllowedMentions(
+                        everyone=False, roles=False, users=[member])
                     if config.get("welcome_card", True):
                         card_file = await self._welcome_card_file(member)
-                        await channel.send(text, file=card_file)
+                        await channel.send(text, file=card_file,
+                                           allowed_mentions=mentions)
                     else:
-                        await channel.send(text)
+                        await channel.send(text, allowed_mentions=mentions)
                 except Exception:
                     try:
-                        await channel.send(text)
+                        await channel.send(
+                            text, allowed_mentions=discord.AllowedMentions(
+                                everyone=False, roles=False, users=[member]))
                     except Exception:
                         pass
 
@@ -168,9 +182,11 @@ class AutomationsCog(commands.Cog):
             channel = member.guild.get_channel(int(config.get("farewell_channel") or 0))
             if channel is not None:
                 try:
-                    await channel.send(render_template(
-                        config.get("farewell_message") or WELCOME_DEFAULTS["farewell_message"],
-                        member))
+                    await channel.send(
+                        render_template(
+                            config.get("farewell_message")
+                            or WELCOME_DEFAULTS["farewell_message"], member),
+                        allowed_mentions=discord.AllowedMentions.none())
                 except Exception:
                     pass
 
@@ -314,8 +330,11 @@ class AutomationsCog(commands.Cog):
         if not await pro.require_guild(ctx):
             return
         config = self.config(ctx.guild.id)
-        text = render_template(config.get("welcome_message")
-                               or WELCOME_DEFAULTS["welcome_message"], ctx.author)
+        # Preview must never ping: neutralise mass/role mentions in the
+        # template (the real join send uses AllowedMentions instead).
+        text = _no_mass_mentions(render_template(
+            config.get("welcome_message")
+            or WELCOME_DEFAULTS["welcome_message"], ctx.author))
         if config.get("welcome_card", True):
             card_file = await self._welcome_card_file(ctx.author)
             await utils.reply(ctx, text, file=card_file)
