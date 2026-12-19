@@ -234,3 +234,103 @@ def random_gradient(width: int = 900, height: int = 520) -> Image.Image:
         for x in range(width):
             px[x, y] = row
     return img
+
+
+def welcome_card(avatar_raw: bytes | None, username: str, server: str,
+                 member_count: int) -> Image.Image:
+    """Boarding-pass welcome card: sunset city, avatar, passenger stub."""
+    W, H = 1600, 900
+    # sunset gradient sky
+    small = Image.new("RGB", (1, 256)); px = small.load()
+    stops = [(45, 8, 28), (140, 20, 35), (220, 60, 35), (255, 140, 60)]
+    for y in range(256):
+        k = y / 255 * (len(stops) - 1); i = min(int(k), len(stops) - 2); f = k - i
+        px[0, y] = tuple(int(stops[i][c] + (stops[i + 1][c] - stops[i][c]) * f)
+                         for c in range(3))
+    img = small.resize((W, H)).convert("RGBA")
+    d = ImageDraw.Draw(img, "RGBA")
+    # sun + sea
+    d.ellipse([300, 430, 470, 600], fill=(255, 205, 110, 255))
+    d.rectangle([0, 620, W, H], fill=(70, 12, 30, 235))
+    for i in range(46):
+        y = 640 + i * 6; x = (i * 173) % 900
+        d.line([x, y, x + 90 + (i % 5) * 28, y], fill=(255, 150, 80, 120), width=3)
+    # skyline silhouette
+    rng = random.Random(42); x = 520
+    while x < 1080:
+        bw = rng.randint(36, 78); bh = rng.randint(120, 360)
+        d.rectangle([x, 620 - bh, x + bw, 620], fill=(28, 6, 22, 255))
+        for wy in range(620 - bh + 16, 600, 26):
+            for wx in range(x + 8, x + bw - 8, 18):
+                if rng.random() < 0.4:
+                    d.rectangle([wx, wy, wx + 7, wy + 10], fill=(255, 190, 90, 230))
+        x += bw + rng.randint(4, 18)
+    # palms
+    for px0, s in ((210, 1.0), (1010, 0.8)):
+        d.line([px0, 640, px0 + 26 * s, 470], fill=(20, 4, 16, 255), width=int(13 * s))
+        for ang in range(-160, -10, 24):
+            ex = px0 + 26 * s + math.cos(math.radians(ang)) * 120 * s
+            ey = 470 + math.sin(math.radians(ang)) * 74 * s + 34 * s
+            d.line([px0 + 26 * s, 470, ex, ey], fill=(20, 4, 16, 255), width=int(8 * s))
+    # left barcode strip
+    d.rounded_rectangle([0, 0, 120, H], radius=0, fill=(255, 170, 150, 255))
+    bx = 26
+    while bx < 96:
+        bw = rng.choice([3, 5, 8, 12])
+        d.rectangle([bx, 90, bx + bw, 470], fill=(25, 8, 14, 255)); bx += bw + 6
+    strip = Image.new("RGBA", (300, 60), (0, 0, 0, 0))
+    ImageDraw.Draw(strip).text((150, 30), "DISCORD", font=font(36),
+                               fill=(25, 8, 14, 255), anchor="mm")
+    img.alpha_composite(strip.rotate(90, expand=True), (28, 560))
+    d = ImageDraw.Draw(img, "RGBA")
+    # headings
+    d.text((170, 74), "WELCOME TO", font=font(46), fill=(255, 240, 230))
+    name = clean_text(server)[:22] or "Our Server"
+    size = 104
+    while size > 44 and d.textlength(name, font=font(size)) > 820:
+        size -= 6
+    d.text((166, 132), name, font=font(size), fill=(255, 255, 255),
+           stroke_width=3, stroke_fill=(90, 10, 25))
+    d.text((170, 800), "YOUR JOURNEY STARTS HERE.", font=font(32),
+           fill=(255, 205, 180))
+    # avatar circle
+    cx, cy, r = 880, 470, 150
+    d.ellipse([cx - r - 10, cy - r - 10, cx + r + 10, cy + r + 10],
+              fill=(255, 255, 255, 255))
+    avatar = None
+    if avatar_raw:
+        try:
+            avatar = load_image(avatar_raw, 512)
+        except Exception:
+            avatar = None
+    if avatar is None:
+        avatar = Image.new("RGBA", (512, 512), (88, 101, 242, 255))
+        ImageDraw.Draw(avatar).text((256, 256), (clean_text(username)[:1] or "?").upper(),
+                                    font=font(240), fill=(255, 255, 255), anchor="mm")
+    avatar = ImageOps.fit(avatar.convert("RGBA"), (2 * r, 2 * r))
+    mask = Image.new("L", (2 * r, 2 * r), 0)
+    ImageDraw.Draw(mask).ellipse([0, 0, 2 * r, 2 * r], fill=255)
+    img.paste(avatar, (cx - r, cy - r), mask)
+    d = ImageDraw.Draw(img, "RGBA")
+    # ticket stub
+    d.rounded_rectangle([1100, 0, W, H], radius=0, fill=(255, 176, 158, 255))
+    for yy in range(20, H, 44):
+        d.ellipse([1088, yy, 1112, yy + 24], fill=(255, 255, 255, 255))
+    d.rounded_rectangle([1150, 56, 1546, 126], radius=12, fill=(150, 16, 32, 255))
+    d.text((1348, 91), "BOARDING PASS", font=font(38), fill=(255, 255, 255), anchor="mm")
+    rows = [("PASSENGER", clean_text(username)[:24] or "New Member"),
+            ("FROM", "Anywhere"), ("TO", name),
+            ("MEMBER", f"#{member_count}"), ("SEAT", "VIP")]
+    y = 176
+    for label, value in rows:
+        d.text((1156, y), label, font=font(27), fill=(165, 35, 45))
+        vsize = 44
+        while vsize > 26 and d.textlength(value, font=font(vsize)) > 390:
+            vsize -= 3
+        d.text((1156, y + 36), value, font=font(vsize), fill=(30, 10, 18))
+        y += 128
+    bx = 1156
+    while bx < 1530:
+        bw = rng.choice([3, 5, 8, 12])
+        d.rectangle([bx, 828, bx + bw, 878], fill=(25, 8, 14, 255)); bx += bw + 6
+    return img.convert("RGB")

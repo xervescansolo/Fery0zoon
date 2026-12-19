@@ -2,16 +2,17 @@
 autopost, sticky messages, button reaction-roles, reminders and todos."""
 from __future__ import annotations
 
+import io
 import time
 
 import discord
 from discord.ext import commands, tasks
 
-from core import pro, utils
+from core import image_utils, pro, utils
 from core.factory import hybrid_group
 
 WELCOME_DEFAULTS = {
-    "welcome_enabled": False, "welcome_channel": 0,
+    "welcome_enabled": False, "welcome_channel": 0, "welcome_card": True,
     "welcome_message": "Welcome {user} to **{server}**! You are member #{count}.",
     "farewell_enabled": False, "farewell_channel": 0,
     "farewell_message": "**{user}** left **{server}**. We are now {count} members.",
@@ -145,12 +146,20 @@ class AutomationsCog(commands.Cog):
         if config.get("welcome_enabled") and not member.bot:
             channel = member.guild.get_channel(int(config.get("welcome_channel") or 0))
             if channel is not None:
+                text = render_template(
+                    config.get("welcome_message") or WELCOME_DEFAULTS["welcome_message"],
+                    member)
                 try:
-                    await channel.send(render_template(
-                        config.get("welcome_message") or WELCOME_DEFAULTS["welcome_message"],
-                        member))
+                    if config.get("welcome_card", True):
+                        card_file = await self._welcome_card_file(member)
+                        await channel.send(text, file=card_file)
+                    else:
+                        await channel.send(text)
                 except Exception:
-                    pass
+                    try:
+                        await channel.send(text)
+                    except Exception:
+                        pass
 
     @commands.Cog.listener()
     async def on_member_remove(self, member: discord.Member):
@@ -278,15 +287,41 @@ class AutomationsCog(commands.Cog):
         self.save(ctx.guild.id, config)
         await utils.ok(ctx, "👋 Welcome", "Disabled.")
 
-    @welcome_group.command(name="test", description="Preview the welcome message")
+    async def _welcome_card_file(self, member) -> discord.File:
+        raw = None
+        try:
+            raw = await member.display_avatar.with_size(512).read()
+        except Exception:
+            pass
+        img = image_utils.welcome_card(raw, member.display_name, member.guild.name,
+                                       member.guild.member_count or 0)
+        buf = io.BytesIO(); img.save(buf, "PNG"); buf.seek(0)
+        return discord.File(buf, filename="welcome-card.png")
+
+    @welcome_group.command(name="card", description="Turn the boarding-pass welcome card on or off")
+    async def welcome_card(self, ctx, enabled: bool):
+        if not await self._admin(ctx):
+            return
+        config = self.config(ctx.guild.id)
+        config["welcome_card"] = bool(enabled)
+        self.save(ctx.guild.id, config)
+        await utils.ok(ctx, "🎫 Welcome card",
+                       "Boarding-pass card ON — new members get it automatically."
+                       if enabled else "Welcome card OFF — text message only.")
+
+    @welcome_group.command(name="test", description="Preview the welcome message and card")
     async def welcome_test(self, ctx):
         if not await pro.require_guild(ctx):
             return
         config = self.config(ctx.guild.id)
-        await utils.reply(ctx, embed=utils.make_embed(
-            self.bot, ctx.author.id, "👋 Welcome preview",
-            render_template(config.get("welcome_message")
-                            or WELCOME_DEFAULTS["welcome_message"], ctx.author)))
+        text = render_template(config.get("welcome_message")
+                               or WELCOME_DEFAULTS["welcome_message"], ctx.author)
+        if config.get("welcome_card", True):
+            card_file = await self._welcome_card_file(ctx.author)
+            await utils.reply(ctx, text, file=card_file)
+        else:
+            await utils.reply(ctx, embed=utils.make_embed(
+                self.bot, ctx.author.id, "👋 Welcome preview", text))
 
     @welcome_group.command(name="config", description="Show welcome/farewell/autorole config")
     async def welcome_config(self, ctx):
