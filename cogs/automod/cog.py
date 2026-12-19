@@ -206,8 +206,16 @@ class AutomodCog(commands.Cog):
             return
         config = self.config(ctx.guild.id)
         config["enabled"] = True
+        for rule in ("antispam", "antilink", "antiinvite", "anticaps",
+                     "antibadwords", "antimention", "antiemoji", "antirepeat"):
+            config[rule] = True
         self.save(ctx.guild.id, config)
-        await utils.ok(ctx, "🤖 Automod on", "Automod is now **enabled**.")
+        await utils.ok(ctx, "🤖 Automod on",
+                       "Automod is now **enabled** with all rules on: "
+                       "anti-spam, anti-link, anti-invite, anti-caps, "
+                       "anti-bad-words, anti-mention, anti-emoji, anti-repeat.\n"
+                       "Turn any single rule off with its own command, "
+                       "e.g. `/automod antilink state:False`.")
 
     @automod_group.command(name="disable", description="Disable automod in this server")
     async def automod_disable(self, ctx):
