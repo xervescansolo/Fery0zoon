@@ -60,9 +60,13 @@ class AFKCog(commands.Cog):
             since = int(float(row.get("since") or time.time()))
             reason = (row.get("reason") or "AFK").strip() or "AFK"
             try:
-                await message.channel.send(
-                    f"🌙 {member.mention} is AFK: **{utils.truncate(reason, 200)}** "
-                    f"(since <t:{since}:R>)", delete_after=15)
+                # Reply to the person who pinged them -- never ping the
+                # AFK user again (that defeats being AFK).
+                await message.reply(
+                    f"🌙 **{member.display_name}** is currently AFK: "
+                    f"**{utils.truncate(reason, 200)}** (since <t:{since}:R>)",
+                    delete_after=15, mention_author=False,
+                    allowed_mentions=discord.AllowedMentions.none())
             except Exception:
                 pass
 
