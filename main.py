@@ -5,6 +5,13 @@ Run:  python main.py   (set DISCORD_TOKEN etc. in .env first)
 from __future__ import annotations
 
 import asyncio
+import sys
+
+try:
+    sys.stdout.reconfigure(line_buffering=True)
+    sys.stderr.reconfigure(line_buffering=True)
+except Exception:
+    pass
 import itertools
 import logging
 import time
