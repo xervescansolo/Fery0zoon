@@ -73,9 +73,11 @@ class HelpView(discord.ui.View):
         if settings.install_url:
             self.add_item(discord.ui.Button(label="Install App", style=discord.ButtonStyle.link,
                                             url=settings.install_url))
-        if settings.guild_admin_invite_url:
+        # getattr: an older config.py without this link must never crash /help
+        admin_url = getattr(settings, "guild_admin_invite_url", "")
+        if admin_url:
             self.add_item(discord.ui.Button(label="Add to Server", style=discord.ButtonStyle.link,
-                                            url=settings.guild_admin_invite_url))
+                                            url=admin_url))
 
     async def _on_select(self, interaction: discord.Interaction):
         category = interaction.data["values"][0]
