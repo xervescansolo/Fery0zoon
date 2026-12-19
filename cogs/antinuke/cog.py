@@ -215,15 +215,23 @@ class AntiNukeCog(commands.Cog):
         from core.help_ui import send_category
         await send_category(ctx, "AntiNuke")
 
-    async def _admin(self, ctx) -> bool:
-        # Only the server owner (or bot owner) manages AntiNuke.
+    async def _admin(self, ctx, owner_only: bool = False) -> bool:
+        # Server owner, bot owner and extra owners manage AntiNuke.
+        # Adding/removing extra owners stays server-owner-only, so an
+        # extra owner can never lock the real owner out.
         if not await pro.require_guild(ctx):
             return False
-        if ctx.author.id != ctx.guild.owner_id \
-                and not utils.is_owner(ctx.bot, ctx.author.id):
-            await utils.error(ctx, "Only the **server owner** can change AntiNuke settings.")
-            return False
-        return True
+        if ctx.author.id == ctx.guild.owner_id or utils.is_owner(ctx.bot, ctx.author.id):
+            return True
+        if not owner_only:
+            config = self.config(ctx.guild.id)
+            if ctx.author.id in config.get("extra_owners", []):
+                return True
+        await utils.error(
+            ctx, "Only the **server owner**" +
+            ("" if owner_only else " or an **extra owner**") +
+            " can change AntiNuke settings.")
+        return False
 
     @antinuke_group.command(name="config", description="Show AntiNuke configuration")
     async def antinuke_config(self, ctx):
@@ -347,7 +355,7 @@ class AntiNukeCog(commands.Cog):
 
     @antinuke_group.command(name="extraowneradd", description="Add an extra owner (full exemption)")
     async def antinuke_extraowneradd(self, ctx, user: discord.User):
-        if not await self._admin(ctx):
+        if not await self._admin(ctx, owner_only=True):
             return
         config = self.config(ctx.guild.id)
         if user.id not in config["extra_owners"]:
@@ -357,7 +365,7 @@ class AntiNukeCog(commands.Cog):
 
     @antinuke_group.command(name="extraownerremove", description="Remove an extra owner")
     async def antinuke_extraownerremove(self, ctx, user: discord.User):
-        if not await self._admin(ctx):
+        if not await self._admin(ctx, owner_only=True):
             return
         config = self.config(ctx.guild.id)
         if user.id in config["extra_owners"]:
