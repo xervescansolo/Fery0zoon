@@ -73,6 +73,9 @@ class HelpView(discord.ui.View):
         if settings.install_url:
             self.add_item(discord.ui.Button(label="Install App", style=discord.ButtonStyle.link,
                                             url=settings.install_url))
+        if settings.guild_admin_invite_url:
+            self.add_item(discord.ui.Button(label="Add to Server", style=discord.ButtonStyle.link,
+                                            url=settings.guild_admin_invite_url))
 
     async def _on_select(self, interaction: discord.Interaction):
         category = interaction.data["values"][0]

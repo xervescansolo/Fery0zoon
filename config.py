@@ -126,4 +126,16 @@ class Settings:
         )
 
 
+    @property
+    def guild_admin_invite_url(self) -> str:
+        """Guild install link requesting Administrator (permission 8)."""
+        if not self.client_id:
+            return ""
+        return (
+            "https://discord.com/oauth2/authorize"
+            f"?client_id={self.client_id}&integration_type=0"
+            "&scope=bot%20applications.commands&permissions=8"
+        )
+
+
 settings = Settings()
