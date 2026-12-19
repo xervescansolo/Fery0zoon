@@ -230,12 +230,12 @@ class AntiNukeCog(commands.Cog):
         await utils.error(
             ctx, "Only the **server owner**" +
             ("" if owner_only else " or an **extra owner**") +
-            " can change AntiNuke settings.")
+            " can view or change AntiNuke settings.")
         return False
 
     @antinuke_group.command(name="config", description="Show AntiNuke configuration")
     async def antinuke_config(self, ctx):
-        if not await pro.require_guild(ctx):
+        if not await self._admin(ctx):
             return
         config = self.config(ctx.guild.id)
         thresholds = "\n".join(f"• `{a}`: {config['thresholds'][a]}"
@@ -344,7 +344,7 @@ class AntiNukeCog(commands.Cog):
 
     @antinuke_group.command(name="whitelist", description="List whitelisted users")
     async def antinuke_whitelist(self, ctx):
-        if not await pro.require_guild(ctx):
+        if not await self._admin(ctx):
             return
         rows = self.bot.db.query(
             "SELECT * FROM antinuke_whitelist WHERE guild_id=?", (ctx.guild.id,))
@@ -384,7 +384,7 @@ class AntiNukeCog(commands.Cog):
 
     @antinuke_group.command(name="check", description="Check if a user is exempt from AntiNuke")
     async def antinuke_check(self, ctx, user: discord.User):
-        if not await pro.require_guild(ctx):
+        if not await self._admin(ctx):
             return
         exempt = self.is_whitelisted(ctx.guild, user.id)
         await utils.reply(ctx, embed=utils.make_embed(
@@ -393,7 +393,7 @@ class AntiNukeCog(commands.Cog):
 
     @antinuke_group.command(name="reset", description="Reset AntiNuke config to defaults")
     async def antinuke_reset(self, ctx):
-        if not await self._admin(ctx):
+        if not await self._admin(ctx, owner_only=True):
             return
         self.save(ctx.guild.id, {**DEFAULTS, "thresholds": dict(DEFAULTS["thresholds"])})
         await utils.ok(ctx, "🛡️ AntiNuke reset", "Configuration reset (disabled).")
