@@ -13,11 +13,11 @@ import discord
 from discord.ext import commands, tasks
 
 from config import settings
-from core import utils
+from core import console, utils
 from core.db import Database
 from handler import load_all
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+console.setup_logging()
 log = logging.getLogger("fery0zoon")
 
 
@@ -33,6 +33,9 @@ class FeryBot(commands.Bot):
         intents = discord.Intents.default()
         intents.message_content = True
         intents.members = True
+        intents.moderation = True  # ban/unban + audit-log driven protection
+        intents.voice_states = True
+        intents.reactions = True
         super().__init__(command_prefix=prefix_for, intents=intents, help_command=None,
                          activity=discord.Game(name=f"{settings.bot_name} | /help"))
         self.db = Database(settings.data_dir)
@@ -40,11 +43,20 @@ class FeryBot(commands.Bot):
         self.status_cycle = itertools.cycle(settings.status_texts or [f"{settings.bot_name} | /help"])
 
     async def setup_hook(self):
+        console.banner(settings.bot_name, settings.version)
+        # Upload any missing application emojis first, then load + sync.
+        # Failures only warn; the bot always continues starting.
+        from core.emoji_sync import sync_application_emojis
+
+        await sync_application_emojis(self)
         loaded = await load_all(self)
-        log.info("Loaded %d cog files, %d commands", len(loaded), utils.total_commands(self))
+        console.ok(f"Loaded {len(loaded)} cog files, "
+                   f"{utils.total_commands(self)} commands")
         if settings.sync_on_start:
+            console.step("🔄", "Syncing slash commands…", "cyan")
             synced = await self.tree.sync()
-            log.info("Synced %d top-level slash commands (all subcommands are inside their groups)", len(synced))
+            console.ok(f"Synced {len(synced)} top-level slash commands "
+                       "(subcommands live inside their groups)")
         self.rotate_status.start()
 
     @tasks.loop(minutes=5)
@@ -59,7 +71,10 @@ class FeryBot(commands.Bot):
         await self.wait_until_ready()
 
     async def on_ready(self):
-        log.info("Logged in as %s (%s)", self.user, self.user.id if self.user else "?")
+        console.ok(f"Logged in as {self.user} "
+                   f"({self.user.id if self.user else '?'}) — "
+                   f"{len(self.guilds)} server(s), "
+                   f"{utils.total_commands(self)} commands ready")
 
     async def on_command_error(self, ctx: commands.Context, error: Exception):
         if isinstance(error, commands.CommandNotFound):

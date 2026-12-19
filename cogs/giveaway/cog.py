@@ -147,7 +147,8 @@ class GiveawayCog(commands.Cog):
                             (json.dumps(winners), row["id"]))
         row = self.bot.db.one("SELECT * FROM giveaways WHERE id=?", (row["id"],))
         channel = self.bot.get_channel(row["channel_id"]) if row.get("channel_id") else None
-        if channel is not None:
+        announced = False
+        if channel is not None and row.get("guild_id"):
             try:
                 message = await channel.fetch_message(row["message_id"])
                 await message.edit(view=utils.embed_to_layout(
@@ -164,11 +165,13 @@ class GiveawayCog(commands.Cog):
                 else:
                     await channel.send(
                         f"😢 Giveaway #{row['id']} for **{row['prize']}** ended with no entries.")
+                announced = True
             except Exception:
                 pass
-        if channel is None:
-            # DM/group giveaway: no channel the bot can post in later,
-            # so DM the creator the result when it ends.
+        if not announced:
+            # DM/group giveaway (guild_id 0), a deleted channel, or a
+            # channel the bot can no longer post in: DM the creator the
+            # result so the winner announcement is never silently lost.
             try:
                 creator = await self.bot.fetch_user(row["creator_id"])
                 if winners:

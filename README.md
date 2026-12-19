@@ -1,8 +1,17 @@
 # Fery0zoon™
 
-A Discord app focused on productivity. Slash commands work in DMs, group DMs
-and servers (User Install + Guild Install). Prefix commands (`+`) work in
-servers where the bot is added, and in DM with the bot.
+A Discord app focused on productivity and professional server management:
+**522 commands** in 31 categories (85 top-level slash commands/groups).
+Slash commands work in DMs, group DMs and servers (User Install + Guild
+Install). Prefix commands (`+`) work in servers where the bot is added,
+and in DM with the bot.
+
+Professional server suite: AFK, Moderation (`/mod`, `/server`), Automod,
+AntiNuke, Logging (`/logs`), Tickets, Voice (incl. join-to-create temp
+channels) and Automations (welcome/farewell, auto-role, auto-react,
+autopost, sticky, button reaction-roles, reminders, todos). Guild-only
+commands need the bot added to the server with the matching permissions
+and its role placed high in the role list.
 
 ## Setup (simple steps)
 
@@ -31,20 +40,18 @@ python main.py
 
 ## Custom emojis
 
-The bot ships with 200 static + 200 animated emojis in `assets/emojis/`
-(Twemoji CC-BY 4.0 + Google Noto animated Apache 2.0; see
-`assets/emojis/LICENSE-ATTRIBUTION.md`. Refresh them anytime with
-`python tools/download_emojis.py`.)
+The bot ships with 343 static + 250 animated emojis in `assets/emojis/`
+(see `assets/emojis/LICENSE-ATTRIBUTION.md`).
 
-**Recommended first (works in DMs / user-install everywhere):**
+**Automatic on startup:** the bot checks its application emojis, uploads
+only the missing ones, updates `emoji.py` + `emojis.json`, then loads
+cogs and syncs commands. Existing emojis are skipped and never deleted.
+Set `EMOJI_SYNC_ON_START=0` in `.env` to skip the check. You can also run
+it manually anytime:
 
 ```text
 +emoji app-upload
 ```
-
-This uploads the emojis as application-owned emojis. The app can use them
-anywhere, including DMs. It skips names that already exist and updates
-`emoji.py` + `emojis.json` automatically.
 
 **Optional (guild emojis):**
 

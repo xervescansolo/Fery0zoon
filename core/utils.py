@@ -28,6 +28,10 @@ CATEGORY_META: list[tuple[str, str, str]] = [
     ("Spotify", "spotify", "🎵"), ("Social", "social", "👥"), ("AI", "ai", "🤖"),
     ("Seller", "seller", "🏷️"), ("Wallet", "wallet", "👛"), ("Crypto", "crypto", "🪙"),
     ("Economy", "economy", "💰"), ("Config", "config", "📜"),
+    ("AFK", "afk", "🌙"), ("Moderation", "moderation", "🔨"),
+    ("Automod", "automod", "🤖"), ("AntiNuke", "antinuke", "🛡️"),
+    ("Logging", "logging", "📜"), ("Tickets", "tickets", "🎫"),
+    ("Voice", "voice", "🎧"), ("Automations", "automations", "⚙️"),
 ]
 CATEGORIES = [c for c, _, _ in CATEGORY_META]
 
@@ -109,6 +113,21 @@ CUSTOM_EMOJI_MAP = {
     "✋": "hand_point_right", "🕐": "clock", "🕘": "clock", "👁️": "eye",
     "🍴": "star", "🌈": "palette", "⚔️": "shield", "🟠": "triangle_exclamation",
     "✓": "circle_check", "✗": "circle_xmark",
+    "🎭": "mask", "🐌": "clock", "🔓": "lock_open", "📤": "upload",
+    "⚙": "gear", "⚖": "scale_balanced", "🛡": "shield_halved",
+    "🎙": "microphone", "🎟": "ticket", "🏷": "tag",
+    "🗒": "clipboard_list", "✔": "circle_check", "✘": "circle_xmark",
+    "➖": "minus", "➡": "arrow_right", "💣": "triangle_exclamation",
+    "👁": "eye", "🗑": "trash", "🖼": "image", "✈": "plane",
+    "✉": "envelope", "❤": "heart",
+    "🎫": "ticket", "🎟️": "ticket", "🎧": "headset", "🎙️": "microphone",
+    "🔇": "volume_xmark", "🔕": "bell_slash", "🧹": "broom",
+    "🔨": "hammer", "⚖️": "scale_balanced", "🚨": "circle_exclamation",
+    "📝": "pen_to_square", "🗒️": "clipboard_list", "🚪": "door_open",
+    "🌙": "afk", "💤": "afk", "🛡️": "shield_halved", "🤖": "robot",
+    "📥": "inbox", "🏷️": "tag", "⏲️": "stopwatch", "🔐": "lock",
+    "👢": "user_xmark", "🔇": "volume_xmark", "🎚️": "sliders",
+    "📌": "thumbtack", "🔁": "repeat", "⏰": "clock",
 }
 
 

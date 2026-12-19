@@ -82,6 +82,81 @@ CREATE TABLE IF NOT EXISTS reports(
 CREATE TABLE IF NOT EXISTS afk(
   user_id INTEGER PRIMARY KEY, reason TEXT DEFAULT '', since REAL DEFAULT 0
 );
+
+CREATE TABLE IF NOT EXISTS warnings(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, user_id INTEGER,
+  moderator_id INTEGER, reason TEXT DEFAULT '', at REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS mod_cases(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, user_id INTEGER,
+  moderator_id INTEGER, action TEXT, reason TEXT DEFAULT '', at REAL DEFAULT 0,
+  expires_at REAL DEFAULT 0, active INTEGER DEFAULT 1
+);
+CREATE TABLE IF NOT EXISTS mod_notes(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, user_id INTEGER,
+  moderator_id INTEGER, note TEXT, at REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS automod_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS antinuke_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS antinuke_whitelist(
+  guild_id INTEGER, user_id INTEGER, added_by INTEGER DEFAULT 0, at REAL DEFAULT 0,
+  PRIMARY KEY(guild_id, user_id)
+);
+CREATE TABLE IF NOT EXISTS log_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS ticket_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS tickets(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, channel_id INTEGER DEFAULT 0,
+  user_id INTEGER, claimed_by INTEGER DEFAULT 0, status TEXT DEFAULT 'open',
+  subject TEXT DEFAULT '', created_at REAL DEFAULT 0, closed_at REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS welcome_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS automation_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS tempvoice_config(
+  guild_id INTEGER PRIMARY KEY, config TEXT DEFAULT '{}'
+);
+CREATE TABLE IF NOT EXISTS temp_voice_channels(
+  channel_id INTEGER PRIMARY KEY, guild_id INTEGER, owner_id INTEGER,
+  created_at REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reminders(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, channel_id INTEGER DEFAULT 0,
+  guild_id INTEGER DEFAULT 0, text TEXT, remind_at REAL, created_at REAL DEFAULT 0,
+  done INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS todos(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, user_id INTEGER, text TEXT,
+  done INTEGER DEFAULT 0, created_at REAL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS autoposts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, channel_id INTEGER,
+  message TEXT, interval_seconds INTEGER, next_at REAL, enabled INTEGER DEFAULT 1,
+  created_by INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS autoreacts(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, channel_id INTEGER DEFAULT 0,
+  keyword TEXT DEFAULT '', emoji TEXT, created_by INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS reaction_roles(
+  id INTEGER PRIMARY KEY AUTOINCREMENT, guild_id INTEGER, channel_id INTEGER,
+  message_id INTEGER DEFAULT 0, role_id INTEGER, label TEXT, emoji TEXT DEFAULT '',
+  created_by INTEGER DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS sticky_messages(
+  guild_id INTEGER, channel_id INTEGER, message TEXT, last_message_id INTEGER DEFAULT 0,
+  PRIMARY KEY(guild_id, channel_id)
+);
 """
 
 USER_COLUMNS = {
@@ -220,3 +295,40 @@ class Database:
             "ON CONFLICT(guild_id) DO UPDATE SET prefix=excluded.prefix",
             (guild_id, prefix),
         )
+
+    # ---- professional expansion: per-guild JSON config tables ----
+    CONFIG_TABLES = {
+        "automod_config", "antinuke_config", "log_config", "ticket_config",
+        "welcome_config", "automation_config", "tempvoice_config",
+    }
+
+    def get_config(self, table: str, guild_id: int, defaults: dict | None = None) -> dict:
+        if table not in self.CONFIG_TABLES:
+            raise ValueError(f"unknown config table {table}")
+        row = self.one(f"SELECT config FROM {table} WHERE guild_id=?", (guild_id,))
+        data = {}
+        if row:
+            try:
+                data = json.loads(row.get("config") or "{}")
+            except Exception:
+                data = {}
+        merged = dict(defaults or {})
+        merged.update(data if isinstance(data, dict) else {})
+        return merged
+
+    def set_config(self, table: str, guild_id: int, config: dict) -> dict:
+        if table not in self.CONFIG_TABLES:
+            raise ValueError(f"unknown config table {table}")
+        self.execute(
+            f"INSERT INTO {table}(guild_id,config) VALUES(?,?) "
+            "ON CONFLICT(guild_id) DO UPDATE SET config=excluded.config",
+            (guild_id, json.dumps(config)),
+        )
+        return config
+
+    def update_config(self, table: str, guild_id: int, defaults: dict | None = None,
+                      **fields: Any) -> dict:
+        config = self.get_config(table, guild_id, defaults)
+        config.update(fields)
+        return self.set_config(table, guild_id, config)
+

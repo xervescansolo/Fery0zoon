@@ -93,8 +93,32 @@ class Settings:
     def guild_invite_url(self) -> str:
         if not self.client_id:
             return ""
-        # Minimal permissions: view/send/embed/attach/reactions/history/manage expressions+messages+roles for giveaways/emoji.
-        perms = 1099511627776 + 2048 + 1024 + 16384 + 32768 + 64 + 65536 + 8192 + 268435456
+        # Permissions for the full feature set: moderation, automod,
+        # antinuke (audit log), tickets, voice and temp channels.
+        perms = (
+            (1 << 1)    # kick members
+            + (1 << 2)  # ban members
+            + (1 << 4)  # manage channels
+            + (1 << 5)  # manage server
+            + (1 << 6)  # add reactions
+            + (1 << 7)  # view audit log
+            + (1 << 10)  # view channel
+            + (1 << 11)  # send messages
+            + (1 << 13)  # manage messages
+            + (1 << 14)  # embed links
+            + (1 << 15)  # attach files
+            + (1 << 16)  # read message history
+            + (1 << 20)  # connect (voice)
+            + (1 << 21)  # speak
+            + (1 << 22)  # mute members
+            + (1 << 23)  # deafen members
+            + (1 << 24)  # move members
+            + (1 << 27)  # manage nicknames
+            + (1 << 28)  # manage roles
+            + (1 << 29)  # manage webhooks
+            + (1 << 30)  # manage expressions (emojis)
+            + (1 << 40)  # moderate members (timeout)
+        )
         return (
             "https://discord.com/oauth2/authorize"
             f"?client_id={self.client_id}&integration_type=0"

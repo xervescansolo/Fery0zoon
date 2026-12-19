@@ -1,6 +1,6 @@
 # Fery0zoon™ Commands
 
-Total Commands: `349`
+Total Commands: `522`
 
 Slash commands work with User Install (DMs, group DMs, external servers) and Guild Install. Prefix commands (`+`) work where the bot is added.
 
@@ -233,15 +233,15 @@ Slash commands work with User Install (DMs, group DMs, external servers) and Gui
 ## Image (16)
 
 - `/generate among-us` — Drawn Among Us-style role card (random role)
-- `/generate fake-apply` — application card
-- `/generate fake-convo` — conversation card
-- `/generate fake-message` — message card
-- `/generate fake-quote` — quote card
-- `/generate fake-reply` — reply card
-- `/generate fake-report` — report card
-- `/generate fake-request` — friend-request card
-- `/generate fake-tiktokfollowing` — following-list card
-- `/generate fake-vc` — voice-channel card
+- `/generate fake-apply` — Application card
+- `/generate fake-convo` — Conversation card
+- `/generate fake-message` — Message card
+- `/generate fake-quote` — Quote card
+- `/generate fake-reply` — Reply card
+- `/generate fake-report` — Report card
+- `/generate fake-request` — Friend-request card
+- `/generate fake-tiktokfollowing` — Following-list card
+- `/generate fake-vc` — Voice-channel card
 - `/generate rip` — Drawn tombstone card
 - `/generate spotifylyrics` — Lyrics-style card with your own text
 - `/generate tierlist` — Tier list card from comma-separated names
@@ -421,3 +421,200 @@ Slash commands work with User Install (DMs, group DMs, external servers) and Gui
 - `/emoji list` — List saved emoji mapping entries (owner only)
 - `/emoji status` — Emoji assets, mapping and slot status (owner only)
 - `/emoji upload` — Upload bundled emojis to this server (owner only)
+
+## AFK (6)
+
+- `/afk check` — Check if a member is AFK
+- `/afk clear` — Clear a member's AFK (moderators)
+- `/afk list` — List AFK members in this server
+- `/afk reason` — Change your AFK reason
+- `/afk remove` — Remove your AFK status
+- `/afk set` — Set your AFK status with a reason
+
+## Moderation (36)
+
+- `/mod ban` — Ban a member (optional message delete days)
+- `/mod clearwarnings` — Clear all warnings for a member
+- `/mod hackban` — Ban a user ID who is not in the server
+- `/mod kick` — Kick a member from the server
+- `/mod lock` — Lock a channel for @everyone
+- `/mod lockdown` — Lock all text channels (emergency)
+- `/mod nick` — Change a member's nickname
+- `/mod note` — Add a private mod note about a member
+- `/mod notes` — List mod notes about a member
+- `/mod purge` — Bulk-delete recent messages (1-200)
+- `/mod purgebots` — Delete recent bot messages here
+- `/mod purgeuser` — Delete a member's recent messages here
+- `/mod roleadd` — Add a role to a member
+- `/mod roleremove` — Remove a role from a member
+- `/mod slowmode` — Set channel slowmode (e.g. 5s, 1m, 0 = off)
+- `/mod softban` — Ban + unban to clear a member's messages
+- `/mod tempban` — Ban a member for a duration (e.g. 7d)
+- `/mod temprole` — Give a role for a duration (e.g. 1d)
+- `/mod timeout` — Timeout a member (e.g. 10m, 1h, 7d)
+- `/mod unban` — Unban a user by ID
+- `/mod unlock` — Unlock a channel for @everyone
+- `/mod unlockdown` — Unlock all text channels
+- `/mod untimeout` — Remove a member's timeout
+- `/mod warn` — Warn a member (stored + DM'd)
+- `/mod warnings` — List a member's warnings
+- `/server case` — View one moderation case by ID
+- `/server channelcreate` — Create a text channel
+- `/server channeldelete` — Delete a text channel
+- `/server channeltopic` — Set a channel's topic
+- `/server check` — Quick moderation summary for a member
+- `/server dehoist` — Rename members whose name starts with symbols
+- `/server history` — A member's moderation case history
+- `/server reason` — Change the reason on a case
+- `/server rolecolor` — Change a role's color (hex)
+- `/server rolecreate` — Create a role (name + optional hex color)
+- `/server roledelete` — Delete a role
+
+## Automod (24)
+
+- `/automod allowdomain` — Allow a domain through anti-link
+- `/automod antibadwords` — Toggle bad-word filter (on/off)
+- `/automod anticaps` — Toggle anti-caps (on/off)
+- `/automod antiemoji` — Toggle emoji-spam filter (on/off)
+- `/automod antiinvite` — Toggle anti-invite links (on/off)
+- `/automod antilink` — Toggle anti-link (on/off)
+- `/automod antimention` — Toggle mention-spam filter (on/off)
+- `/automod antirepeat` — Toggle repeated-message filter (on/off)
+- `/automod antispam` — Toggle anti-spam (on/off)
+- `/automod badwordadd` — Add a word to the bad-word filter
+- `/automod badwordremove` — Remove a word from the filter
+- `/automod badwords` — List filtered bad words
+- `/automod capspercent` — Set caps percentage that triggers anti-caps
+- `/automod config` — Show automod configuration
+- `/automod disable` — Disable automod in this server
+- `/automod enable` — Enable automod in this server
+- `/automod exemptchannel` — Toggle a channel's automod exemption
+- `/automod exemptrole` — Toggle a role's automod exemption
+- `/automod logchannel` — Set the automod log channel
+- `/automod mentionlimit` — Set max mentions per message
+- `/automod punishment` — Set punishment: delete, warn or timeout
+- `/automod reset` — Reset automod config to defaults
+- `/automod spamlimit` — Set anti-spam limit (messages per window)
+- `/automod test` — Test a message against automod rules
+
+## AntiNuke (15)
+
+- `/antinuke check` — Check if a user is exempt from AntiNuke
+- `/antinuke config` — Show AntiNuke configuration
+- `/antinuke disable` — Disable AntiNuke protection
+- `/antinuke enable` — Enable AntiNuke protection
+- `/antinuke extraowneradd` — Add an extra owner (full exemption)
+- `/antinuke extraownerremove` — Remove an extra owner
+- `/antinuke logchannel` — Set the AntiNuke alert channel
+- `/antinuke panic` — Panic mode: punish on the FIRST destructive action
+- `/antinuke punishment` — Set punishment: strip, kick or ban
+- `/antinuke reset` — Reset AntiNuke config to defaults
+- `/antinuke threshold` — Set a threshold, e.g. ban 3
+- `/antinuke whitelist` — List whitelisted users
+- `/antinuke whitelistadd` — Whitelist a trusted user
+- `/antinuke whitelistremove` — Remove a user from the whitelist
+- `/antinuke window` — Set the detection window in seconds
+
+## Logging (13)
+
+- `/logs channel` — Change the log channel
+- `/logs config` — Show logging configuration
+- `/logs disable` — Disable logging
+- `/logs enable` — Enable logging
+- `/logs ignore` — Toggle ignoring a channel for message logs
+- `/logs member` — Toggle member join/leave logs
+- `/logs message` — Toggle message edit/delete logs
+- `/logs mod` — Toggle moderation action logs
+- `/logs reset` — Reset logging config to defaults
+- `/logs server` — Toggle channel/role change logs
+- `/logs setup` — Set log channel and enable logging
+- `/logs test` — Send a test log message
+- `/logs voice` — Toggle voice join/leave/move logs
+
+## Tickets (17)
+
+- `/ticket add` — Add a member to this ticket
+- `/ticket claim` — Claim this ticket as support
+- `/ticket close` — Close this ticket
+- `/ticket config` — Show ticket configuration
+- `/ticket delete` — Delete this ticket channel (staff)
+- `/ticket list` — List open tickets in this server
+- `/ticket open` — Open a support ticket
+- `/ticket panel` — Post the ticket panel in a channel
+- `/ticket remove` — Remove a member from this ticket
+- `/ticket rename` — Rename this ticket channel
+- `/ticket reopen` — Reopen a closed ticket
+- `/ticket setcategory` — Set the category new tickets go under
+- `/ticket setlimit` — Set max open tickets per user
+- `/ticket setmessage` — Set the ticket panel message
+- `/ticket setsupportrole` — Set the support staff role
+- `/ticket transcript` — Get a text transcript of this ticket
+- `/ticket unclaim` — Unclaim this ticket
+
+## Voice (23)
+
+- `/voice claim` — Claim ownership of a temp channel
+- `/voice config` — Show temp-voice configuration
+- `/voice deafen` — Server-deafen a member in voice
+- `/voice disable` — Disable join-to-create
+- `/voice info` — Info about a voice channel
+- `/voice join` — Move yourself to a voice channel (mods move others)
+- `/voice kick` — Kick a member from voice
+- `/voice leave` — Disconnect yourself or a member from voice
+- `/voice limit` — Set your temp channel user limit (0 = none)
+- `/voice list` — List voice channels with members
+- `/voice lock` — Lock your temp voice channel
+- `/voice move` — Move a member to another voice channel
+- `/voice mute` — Server-mute a member in voice
+- `/voice nameformat` — Set temp channel name format ({user})
+- `/voice permit` — Allow a member into your locked temp channel
+- `/voice pull` — Pull a member into your voice channel
+- `/voice reject` — Block a member from your temp channel
+- `/voice rename` — Rename your temp voice channel
+- `/voice setup` — Set the join-to-create voice channel
+- `/voice transfer` — Transfer your temp channel to a member
+- `/voice undeafen` — Remove a member's server deafen
+- `/voice unlock` — Unlock your temp voice channel
+- `/voice unmute` — Remove a member's server mute
+
+## Automations (39)
+
+- `/autopost create` — Post a message every interval (e.g. 1h)
+- `/autopost delete` — Delete an autopost by ID
+- `/autopost list` — List autoposts
+- `/autopost toggle` — Enable/disable an autopost
+- `/autoreact add` — Auto-react in a channel (optional keyword)
+- `/autoreact clear` — Remove all auto-react bindings
+- `/autoreact list` — List auto-react bindings
+- `/autoreact remove` — Remove an auto-react binding by ID
+- `/autorole remove` — Turn off auto-role
+- `/autorole set` — Set the role new members get
+- `/autorole setbot` — Set the role new bots get
+- `/autorole show` — Show auto-role settings
+- `/farewell disable` — Disable farewell messages
+- `/farewell enable` — Enable farewell messages
+- `/farewell message` — Set farewell message ({user} {server} {count})
+- `/farewell setup` — Set farewell channel and enable
+- `/farewell test` — Preview the farewell message
+- `/reactionrole add` — Add a role button binding for a channel
+- `/reactionrole create` — Post a button-role panel
+- `/reactionrole list` — List reaction-role bindings
+- `/reactionrole remove` — Remove a reaction-role binding
+- `/remind clear` — Clear all your reminders
+- `/remind delete` — Delete a reminder by ID
+- `/remind list` — List your pending reminders
+- `/remind set` — Remind you after a duration (e.g. 10m)
+- `/sticky list` — List sticky messages in this server
+- `/sticky remove` — Remove this channel's sticky message
+- `/sticky set` — Set a sticky message in this channel
+- `/todo add` — Add a todo item
+- `/todo clear` — Clear finished todos
+- `/todo done` — Mark a todo done
+- `/todo list` — List your todos
+- `/todo remove` — Remove a todo
+- `/welcome config` — Show welcome/farewell/autorole config
+- `/welcome disable` — Disable welcome messages
+- `/welcome enable` — Enable welcome messages
+- `/welcome message` — Set welcome message ({user} {server} {count})
+- `/welcome setup` — Set welcome channel and enable
+- `/welcome test` — Preview the welcome message

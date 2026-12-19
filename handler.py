@@ -5,6 +5,7 @@ import importlib
 import pkgutil
 
 import cogs as cogs_package
+from core import console
 
 
 def discover_extensions() -> list[str]:
@@ -22,8 +23,10 @@ def discover_extensions() -> list[str]:
 
 
 async def load_all(bot) -> list[str]:
+    extensions = discover_extensions()
     loaded = []
-    for ext in discover_extensions():
+    for i, ext in enumerate(extensions, 1):
         await bot.load_extension(ext)
         loaded.append(ext)
+        console.cog_line(ext, i, len(extensions))
     return loaded
